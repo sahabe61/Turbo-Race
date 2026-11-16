@@ -14,3 +14,10 @@ Derleme çıktıları `build/` klasörüne gider ve depoya eklenmez.
 - **Elle:** `.\yukle.ps1` veya mesajla `.\yukle.ps1 "mesaj"`
 
 Otomatik yükleme günlüğü: `.otomatik-yukleme.log`
+
+## Notlar
+
+- `build/` ve `.internal/` klasörleri depoya dahil edilmez.
+- Windows açılışında görev zamanlayıcıdaki **DefoldYarisOtomatik** görevi izleyiciyi başlatır.
+  Kapatmak için: `schtasks /end /tn DefoldYarisOtomatik` ve `schtasks /change /tn DefoldYarisOtomatik /disable`
+
