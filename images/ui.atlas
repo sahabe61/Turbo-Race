@@ -1,0 +1,33 @@
+images {
+  image: "/images/white.png"
+}
+images {
+  image: "/images/circle.png"
+}
+images {
+  image: "/images/ring.png"
+}
+images {
+  image: "/images/chev_l.png"
+}
+images {
+  image: "/images/chev_r.png"
+}
+images {
+  image: "/images/bolt.png"
+}
+images {
+  image: "/images/glow.png"
+}
+images {
+  image: "/images/rrect.png"
+}
+images {
+  image: "/images/pill.png"
+}
+images {
+  image: "/images/card.png"
+}
+images {
+  image: "/images/btn.png"
+}

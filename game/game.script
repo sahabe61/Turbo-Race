@@ -1,0 +1,1069 @@
+local config = require("game.config")
+local tracklib = require("game.track")
+
+local N = 500                -- physics sample count
+local TW = 14                -- road width
+local WB = TW / 2 + 10       -- wall offset
+local CAR_R = 1.55           -- car collision radius
+
+local COL_DARK = { 0.10, 0.11, 0.13 }
+local COL_GLASS = { 0.55, 0.75, 0.92 }
+local COL_BLACK = { 0.06, 0.06, 0.07 }
+local COL_HL = { 1.00, 0.95, 0.60 }
+local COL_TL = { 1.00, 0.16, 0.16 }
+
+local function round_(x)
+    return math.floor(x + 0.5)
+end
+
+local wrapi = function(i, n)
+    return ((i - 1) % n) + 1
+end
+
+local function ang_diff(a, b)
+    local d = a - b
+    return math.atan2(math.sin(d), math.cos(d))
+end
+
+-------------------------------------------------------------------------------
+-- world helpers
+-------------------------------------------------------------------------------
+
+local function clear_world(self)
+    for i = 1, #self.world do
+        if self.world[i] then
+            go.delete(self.world[i], true)
+        end
+    end
+    self.world = {}
+end
+
+local function tile(self, x, y, z, yaw, sx, sy, sz, col)
+    local id = factory.create("#tilefactory", vmath.vector3(x, y, z), vmath.quat_rotation_y(yaw or 0), nil, vmath.vector3(sx, sy, sz))
+    if not id then
+        return nil
+    end
+    go.set(msg.url(nil, id, "model"), "tint", vmath.vector4(col[1], col[2], col[3], 1))
+    self.world[#self.world + 1] = id
+    return id
+end
+
+local function scatter(self, map)
+    math.randomseed(7919)
+    local S = self.S
+    local n = #S
+    local night = map.night
+    local city = map.name == "GECE ŞEHRİ"
+    local forest = map.name == "ORMAN" or map.name == "KAR"
+    local desert = map.name == "ÇÖL" or map.name == "MARS"
+    local sakura = map.name == "SAKURA"
+    local count = 80
+    local placed = 0
+    local tries = 0
+    while placed < count and tries < count * 6 do
+        tries = tries + 1
+        local i = math.random(n)
+        local ang = math.random() * math.pi * 2
+        local dist = 28 + math.random() * 170
+        local x = S[i][1] + math.cos(ang) * dist
+        local z = S[i][2] + math.sin(ang) * dist
+        local ok = true
+        for j = 1, n, 4 do
+            local dx, dz = S[j][1] - x, S[j][2] - z
+            if dx * dx + dz * dz < (TW / 2 + 12) ^ 2 then
+                ok = false
+                break
+            end
+        end
+        if ok then
+            placed = placed + 1
+            if city then
+                local h = 22 + math.random() * 80
+                local w = 12 + math.random() * 18
+                local d = 12 + math.random() * 18
+                tile(self, x, h / 2, z, 0, w, h, d, { 0.10, 0.12, 0.22 })
+                tile(self, x, h + 0.4, z, 0, w * 0.85, 0.8, d * 0.85, { 0.20, 0.25, 0.45 })
+                if math.random() < 0.5 then
+                    tile(self, x, h * 0.55, z + d / 2 + 0.2, 0, w * 0.7, 1.2, 0.4, { 1.0, 0.85, 0.35 })
+                end
+            elseif forest then
+                local s = 0.8 + math.random() * 0.9
+                tile(self, x, 2.0 * s, z, 0, 1.4 * s, 4.0 * s, 1.4 * s, { 0.36, 0.24, 0.16 })
+                tile(self, x, 6.4 * s, z, 0, 5.0 * s, 5.2 * s, 5.0 * s, map.tc)
+                if math.random() < 0.6 then
+                    tile(self, x, 9.6 * s, z, 0.3, 3.4 * s, 3.0 * s, 3.4 * s, map.t2 or map.tc)
+                end
+            elseif sakura then
+                local s = 0.9 + math.random() * 0.8
+                tile(self, x, 2.4 * s, z, 0, 1.2 * s, 4.8 * s, 1.2 * s, { 0.36, 0.25, 0.22 })
+                tile(self, x, 6.6 * s, z, math.random() * 3, 6.0 * s, 4.4 * s, 6.0 * s, map.tc)
+                tile(self, x + 1.4, 8.4 * s, z - 0.8, 0, 3.4 * s, 2.6 * s, 3.4 * s, map.t2 or map.tc)
+            elseif desert then
+                local h = 3 + math.random() * 9
+                tile(self, x, h / 2, z, math.random() * 3, 4 + math.random() * 6, h, 4 + math.random() * 6, map.tc)
+                if math.random() < 0.5 then
+                    tile(self, x + 2, 1.2, z + 1, 0.6, 2.0, 2.4, 2.0, map.kb)
+                end
+            else
+                tile(self, x, 2.0, z, 0, 2.0, 4.0, 2.0, map.tc)
+            end
+        end
+    end
+    -- far away stepped mountain silhouettes
+    for k = 1, 24 do
+        local a = (k / 24) * math.pi * 2 + math.random() * 0.18
+        local r = 900 + math.random() * 300
+        local h = 90 + math.random() * 190
+        local w = 130 + math.random() * 130
+        local col = map.mt or map.gr
+        local c2 = { col[1] * 0.9, col[2] * 0.9, col[3] * 0.9 }
+        local c3 = { col[1] * 0.8, col[2] * 0.8, col[3] * 0.8 }
+        local px, pz = math.cos(a) * r, math.sin(a) * r
+        tile(self, px, -12 + h * 0.5, pz, a, w, h, w * 0.9, col)
+        tile(self, px, -12 + h * 0.92, pz, a + 0.6, w * 0.66, h * 0.42, w * 0.6, c2)
+        tile(self, px, -12 + h * 1.2, pz, a + 1.1, w * 0.36, h * 0.24, w * 0.33, c3)
+    end
+    if night then
+        -- city glow blocks near the track
+        for k = 1, 24 do
+            local a = (k / 24) * math.pi * 2
+            local r = 780 + math.random() * 200
+            local h = 60 + math.random() * 160
+            tile(self, math.cos(a) * r, h / 2, math.sin(a) * r, 0, 60 + math.random() * 60, h, 60 + math.random() * 60, { 0.14, 0.16, 0.34 })
+        end
+    end
+end
+
+local function build_world(self, map)
+    clear_world(self)
+    self.S = tracklib.build(map, N)
+    local S = self.S
+    local n = #S
+
+    tile(self, 0, -1.6, 0, 0, 4600, 3, 4600, map.gr)
+
+    local step = 2
+    for i = 1, n, step do
+        local a = S[i]
+        local b = S[wrapi(i + step, n)]
+        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local len = math.sqrt(dx * dx + dz * dz)
+        if len > 0.01 then
+            tile(self, (a[1] + b[1]) * 0.5, 0.05, (a[2] + b[2]) * 0.5, math.atan2(dx, dz), TW, 0.5, len + 1.4, map.rd)
+        end
+    end
+
+    local cl = map.cl or { 0.92, 0.92, 0.92 }
+    for i = 1, n, 9 do
+        local a = S[i]
+        local b = S[wrapi(i + 1, n)]
+        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local len = math.sqrt(dx * dx + dz * dz)
+        if len > 0.01 then
+            tile(self, a[1], 0.34, a[2], math.atan2(dx, dz), 0.45, 0.06, 3.2, cl)
+        end
+    end
+
+    for i = 1, n, 5 do
+        local a = S[i]
+        local b = S[wrapi(i + 4, n)]
+        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local len = math.sqrt(dx * dx + dz * dz)
+        if len > 0.01 then
+            local yaw = math.atan2(dx, dz)
+            local nx, nz = math.cos(yaw), -math.sin(yaw)
+            local mx, mz = (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5
+            local c = (math.floor(i / 5) % 2 == 0) and map.w1 or map.w2
+            tile(self, mx + nx * WB, 0.8, mz + nz * WB, yaw, 0.9, 1.6, len + 1.0, c)
+            tile(self, mx - nx * WB, 0.8, mz - nz * WB, yaw, 0.9, 1.6, len + 1.0, c)
+        end
+    end
+
+    -- start/finish line
+    local s0 = S[1]
+    local s1 = S[wrapi(2, n)]
+    local yaw0 = math.atan2(s1[1] - s0[1], s1[2] - s0[2])
+    tile(self, s0[1], 0.33, s0[2], yaw0, TW, 0.12, 2.0, { 1.0, 1.0, 1.0 })
+    tile(self, s0[1], 0.34, s0[2] + 0.9, yaw0, TW, 0.12, 0.7, { 0.08, 0.08, 0.08 })
+
+    scatter(self, map)
+end
+
+-------------------------------------------------------------------------------
+-- obstacles and zones
+-------------------------------------------------------------------------------
+
+local function make_obstacles(self, map)
+    self.obstacles = {}
+    local S = self.S
+    local n = #S
+    local count = 10 + math.random(0, 8)
+    local spacing = (n - 110) / count
+    for k = 1, count do
+        local i = math.floor(60 + (k - 1) * spacing + math.random() * spacing * 0.7) % n + 1
+        local lat = (math.random() < 0.5 and 1 or -1) * (0.8 + math.random() * 3.2)
+        local a = S[i]
+        local b = S[wrapi(i + 1, n)]
+        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local l = math.sqrt(dx * dx + dz * dz)
+        if l > 0.001 then
+            local x = a[1] - dz / l * lat
+            local z = a[2] + dx / l * lat
+            local kind = math.random(1, 3)
+            local r = (kind == 3) and 1.25 or 0.95
+            if kind == 1 then
+                tile(self, x, 0.9, z, 0, 0.9, 1.6, 0.9, { 1.00, 0.48, 0.00 })
+                tile(self, x, 0.12, z, 0, 1.7, 0.22, 1.7, { 0.93, 0.93, 0.93 })
+            elseif kind == 2 then
+                tile(self, x, 0.65, z, 0, 1.3, 1.3, 1.3, { 0.78, 0.16, 0.16 })
+                tile(self, x, 1.32, z, 0, 1.4, 0.14, 1.4, { 0.95, 0.95, 0.95 })
+            else
+                tile(self, x, 0.7, z, math.random() * 3, 1.7, 1.4, 1.7, { 0.55, 0.43, 0.39 })
+            end
+            self.obstacles[#self.obstacles + 1] = { x = x, z = z, r = r, i = i, lat = lat }
+        end
+    end
+end
+
+local function make_zones(self, map)
+    self.zones = {}
+    local S = self.S
+    local n = #S
+    local function place(len, color, kind)
+        local i0 = 120 + math.random(n - 260)
+        for k = i0, i0 + len do
+            local a = S[wrapi(k, n)]
+            local b = S[wrapi(k + 1, n)]
+            local dx, dz = b[1] - a[1], b[2] - a[2]
+            local l = math.sqrt(dx * dx + dz * dz)
+            if l > 0.01 then
+                tile(self, a[1], 0.19, a[2], math.atan2(dx, dz), TW - 3, 0.05, l + 1.0, color)
+            end
+        end
+        if kind == "oil" then
+            self.zones[#self.zones + 1] = { i0 = i0, i1 = i0 + len, a = -8, b = 8, k = "oil" }
+        else
+            self.zones[#self.zones + 1] = { i0 = i0, i1 = i0 + len, a = -8, b = 8, k = "rough" }
+        end
+    end
+    place(9, { 0.10, 0.09, 0.14 }, "oil")
+    place(9, { 0.10, 0.09, 0.14 }, "oil")
+    place(14, { 0.28, 0.22, 0.18 }, "rough")
+    place(14, { 0.28, 0.22, 0.18 }, "rough")
+end
+
+-------------------------------------------------------------------------------
+-- cars
+-------------------------------------------------------------------------------
+
+local function set_tint(id, comp, col)
+    go.set(msg.url(nil, id, comp), "tint", vmath.vector4(col[1], col[2], col[3], 1))
+end
+
+local CAR_PARTS = {
+    { 0.00, 0.62, 0.00, 1.95, 0.50, 4.30, 1 },
+    { 0.00, 1.12, -0.28, 1.50, 0.55, 1.85, 2 },
+    { 0.00, 1.43, -0.28, 1.35, 0.09, 1.70, 1 },
+    { 0.00, 0.50, 2.20, 2.05, 0.24, 0.35, 3 },
+    { 0.00, 0.50, -2.20, 2.05, 0.24, 0.35, 3 },
+    { 0.62, 0.74, 2.16, 0.42, 0.16, 0.12, 4 },
+    { -0.62, 0.74, 2.16, 0.42, 0.16, 0.12, 4 },
+    { 0.62, 0.74, -2.16, 0.42, 0.16, 0.12, 5 },
+    { -0.62, 0.74, -2.16, 0.42, 0.16, 0.12, 5 },
+    { 1.00, 0.34, 1.40, 0.34, 0.68, 0.68, 6 },
+    { -1.00, 0.34, 1.40, 0.34, 0.68, 0.68, 6 },
+    { 1.00, 0.34, -1.40, 0.34, 0.68, 0.68, 6 },
+    { -1.00, 0.34, -1.40, 0.34, 0.68, 0.68, 6 },
+    { 0.00, 1.12, 1.95, 1.70, 0.09, 0.42, 1 },
+}
+
+-- creates the car root plus its parented tile parts
+local function make_car(self, x, y, z, h, col)
+    local id = factory.create("#carfactory", vmath.vector3(x, y, z), vmath.quat_rotation_y(h))
+    if not id then
+        return nil
+    end
+    local ch, sh = math.cos(h), math.sin(h)
+    local cc = { col, COL_GLASS, COL_DARK, COL_HL, COL_TL, COL_BLACK }
+    for i = 1, #CAR_PARTS do
+        local p = CAR_PARTS[i]
+        local wx = x + p[1] * ch + p[3] * sh
+        local wz = z - p[1] * sh + p[3] * ch
+        local pid = factory.create("#tilefactory", vmath.vector3(wx, y + p[2], wz),
+            vmath.quat_rotation_y(h), nil, vmath.vector3(p[4], p[5], p[6]))
+        if pid then
+            local c = cc[p[7]]
+            go.set(msg.url(nil, pid, "model"), "tint", vmath.vector4(c[1], c[2], c[3], 1))
+            go.set_parent(pid, id, true)
+        end
+    end
+    return id
+end
+
+local function spawn_car(self, ci, col, bot, slot)
+    local S = self.S
+    local n = #S
+    local row = math.floor((slot - 1) / 2)
+    local pi = wrapi(1 - row * 3, n)
+    local a = S[pi]
+    local b = S[wrapi(pi + 1, n)]
+    local h = math.atan2(b[1] - a[1], b[2] - a[2])
+    local nx, nz = math.cos(h), -math.sin(h)
+    local side = ((slot - 1) % 2 == 0) and 1 or -1
+    local x = a[1] + nx * side * 3.6
+    local z = a[2] + nz * side * 3.6
+    local id = make_car(self, x, 0.3, z, h, col)
+    if not id then
+        print("ERROR: car spawn failed")
+        return nil
+    end
+
+    local car = {
+        id = id, st = config.CARS[ci], ci = ci, col = col, bot = bot,
+        h = h, vh = h, ch = h, v = 0, idx = pi, lap = 0, off = false, started = (pi < n * 0.5),
+        fin = false, ft = 0, nt = 100, nb = false, zn = nil, sl = 0,
+        x = x, z = z, t = 0,
+        inp = { t = false, b = false, s = 0, n = false },
+    }
+    self.cars[#self.cars + 1] = car
+    if not bot then
+        self.humans[#self.humans + 1] = car
+        car.human = #self.humans
+    end
+    return car
+end
+
+local function clear_cars(self)
+    for i = 1, #self.cars do
+        if self.cars[i].id then
+            go.delete(self.cars[i].id, true)
+        end
+    end
+    self.cars = {}
+    self.humans = {}
+end
+
+-------------------------------------------------------------------------------
+-- game flow
+-------------------------------------------------------------------------------
+
+local function best_key(self)
+    return self.sel.m .. "_" .. self.sel.laps .. "_" .. self.sel.obs
+end
+
+local function save_best(self, t)
+    local key = best_key(self)
+    local cur = self.best[key]
+    local rec = false
+    if not cur or t < cur then
+        self.best[key] = t
+        rec = true
+        sys.save(sys.get_save_file("turbo_yaris", "best"), self.best)
+    end
+    return rec
+end
+
+function self_menu_data(self)
+    return {
+        sel = self.sel,
+        best = self.best,
+    }
+end
+
+local function start_race(self)
+    clear_cars(self)
+    clear_world(self)
+    local map = config.MAPS[self.sel.m]
+    build_world(self, map)
+    make_obstacles(self, map)
+    make_zones(self, map)
+
+    local p = self.sel.p
+    local col1 = self.sel.col[1] or config.CARS[self.sel.c[1]].col
+    local col2 = self.sel.col[2] or config.CARS[self.sel.c[2]].col
+
+    spawn_car(self, self.sel.c[1], col1, false, 1)
+    if p == 2 then
+        spawn_car(self, self.sel.c[2], col2, false, 2)
+    else
+        local bi = math.random(1, #config.CARS)
+        spawn_car(self, bi, config.CARS[bi].col, true, 2)
+    end
+    for slot = 3, 8 do
+        local bi = math.random(1, #config.CARS)
+        spawn_car(self, bi, config.CARS[bi].col, true, slot)
+    end
+
+    self.mode = "race"
+    self.cd = 3.99
+    self.lb = 4
+    self.go_played = false
+    self.gt = 0
+    self.end_timer = 0
+    self.race_over = false
+
+    msg.post("@render:", "sky", { color = vmath.vector4(map.sky[1], map.sky[2], map.sky[3], 1) })
+
+    local names = {}
+    for i = 1, #self.cars do
+        names[i] = self.cars[i].st.n
+    end
+    msg.post("/hud#gui", "race", { p = p, names = names, laps = self.sel.laps, m = self.sel.m, n = N })
+
+    sound.play("#s_engine", { gain = 0.35, speed = 1.0 })
+end
+
+local function to_menu(self)
+    clear_cars(self)
+    self.mode = "menu"
+    sound.stop("#s_engine")
+    self.menu_map = 0
+    msg.post("/hud#gui", "menu", self_menu_data(self))
+end
+
+function init(self)
+    msg.post(".", "acquire_input_focus")
+    self.sel = { p = 1, m = 1, c = { 1, 2 }, laps = 3, col = { nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1 }
+    self.act = {}
+    self.touch = {}
+    self.mode = "menu"
+    self.world = {}
+    self.cars = {}
+    self.humans = {}
+    self.S = {}
+    self.obstacles = {}
+    self.zones = {}
+    self.views = {}
+    self.menu_t = 0
+    self.menu_map = 0
+    self.best = sys.load(sys.get_save_file("turbo_yaris", "best"))
+    if type(self.best) ~= "table" then
+        self.best = {}
+    end
+    -- fullscreen: grow the window as large as the OS allows, then pin it to
+    -- the top left corner so the client area covers the whole screen and the
+    -- mouse-to-design mapping stays deterministic.
+    window.set_size(8192, 8192)
+    local fw, fh = window.get_size()
+    if fw and fh and fw > 0 and fh > 0 then
+        window.set_size(fw, fh)
+    end
+    window.set_position(0, 0)
+    math.randomseed(os.time())
+    msg.post("/hud#gui", "menu", self_menu_data(self))
+end
+
+-------------------------------------------------------------------------------
+-- input
+-------------------------------------------------------------------------------
+
+local function read_input(self, car, k)
+    local i = car.inp
+    local a = self.act
+    local tch = self.touch
+    local two = self.sel.p == 2
+    if k == 1 then
+        i.t = a.p1_gas or tch.p1_gas or (not two and a.p2_gas) or false
+        i.b = a.p1_brake or tch.p1_brake or (not two and a.p2_brake) or false
+        i.s = ((a.p1_left or tch.p1_left or (not two and a.p2_left)) and 1 or 0) - ((a.p1_right or tch.p1_right or (not two and a.p2_right)) and 1 or 0)
+        i.n = a.p1_nitro or tch.p1_nitro or (not two and a.p2_nitro) or false
+    else
+        i.t = a.p2_gas or tch.p2_gas or false
+        i.b = a.p2_brake or tch.p2_brake or false
+        i.s = ((a.p2_left or tch.p2_left) and 1 or 0) - ((a.p2_right or tch.p2_right) and 1 or 0)
+        i.n = a.p2_nitro or tch.p2_nitro or false
+    end
+end
+
+function on_input(self, action_id, action)
+    local v = action.value or 0
+    if action_id == hash("p1_gas") then self.act.p1_gas = v > 0
+    elseif action_id == hash("p1_brake") then self.act.p1_brake = v > 0
+    elseif action_id == hash("p1_left") then self.act.p1_left = v > 0
+    elseif action_id == hash("p1_right") then self.act.p1_right = v > 0
+    elseif action_id == hash("p1_nitro") then self.act.p1_nitro = v > 0
+    elseif action_id == hash("p2_gas") then self.act.p2_gas = v > 0
+    elseif action_id == hash("p2_brake") then self.act.p2_brake = v > 0
+    elseif action_id == hash("p2_left") then self.act.p2_left = v > 0
+    elseif action_id == hash("p2_right") then self.act.p2_right = v > 0
+    elseif action_id == hash("p2_nitro") then self.act.p2_nitro = v > 0
+    elseif action_id == hash("pause") then
+        if action.pressed and (self.mode == "race" or self.mode == "paused") then
+            self.mode = (self.mode == "race") and "paused" or "race"
+            msg.post("/hud#gui", "pause", { on = self.mode == "paused" })
+        end
+    elseif action_id == hash("restart") then
+        if action.pressed and (self.mode == "race" or self.mode == "paused" or self.mode == "results") then
+            start_race(self)
+        end
+    elseif action_id == hash("menu") then
+        if action.pressed and self.mode ~= "menu" then
+            to_menu(self)
+        end
+    end
+end
+
+-------------------------------------------------------------------------------
+-- driving physics
+-------------------------------------------------------------------------------
+
+local function step_car(self, c, dt, map)
+    local st = c.st
+    local i = c.inp
+    local n = #self.S
+    local nb = i.n and c.v > 3 and (c.nb and c.nt > 0 or c.nt > 15)
+    local sl = c.sl > 0
+    local lim = (c.off and st.max * (0.4 + 0.5 * st.off) or st.max) * (c.zn == "rough" and st.rf or 1) * (nb and 1.35 or 1)
+    c.nb = nb
+    if nb then
+        c.nt = math.max(0, c.nt - 40 * dt)
+    else
+        c.nt = math.min(100, c.nt + 6 * dt)
+    end
+
+    if i.t or nb then
+        c.v = c.v + st.acc * dt * (sl and (1 - 0.55 * st.oil) or 1) * (nb and 2.4 or 1)
+    elseif i.b then
+        c.v = c.v - (c.v > 0 and 60 or 15) * dt * (sl and (1 - 0.65 * st.oil) or 1)
+    else
+        local dec = 8 * dt
+        if math.abs(c.v) < dec then
+            c.v = 0
+        else
+            c.v = c.v - (c.v > 0 and dec or -dec)
+        end
+    end
+
+    if c.v > lim then
+        c.v = math.max(lim, c.v - 45 * dt)
+    end
+    if c.v < -12 then
+        c.v = -12
+    end
+
+    c.h = c.h + i.s * st.hnd * (sl and (1 + 0.9 * st.oil) or 1) * dt * math.max(-1, math.min(1, c.v / 12))
+    if sl then
+        c.h = c.h + (math.sin(self.gt * 5.5 + c.idx) * 0.9 + (math.random() - 0.5) * 0.7) * st.oil * dt * math.min(1, math.abs(c.v) / 20)
+    end
+    local e = ang_diff(c.h, c.vh)
+    c.vh = c.vh + e * math.min(1, dt * (sl and (40 - 38.7 * st.oil) or (map.grip or 40)))
+
+    c.x = c.x + math.sin(c.vh) * c.v * dt
+    c.z = c.z + math.cos(c.vh) * c.v * dt
+
+    -- track index tracking
+    local best = c.idx
+    local bd = 1e9
+    for k = -12, 12 do
+        local j = wrapi(c.idx + k, n)
+        local dx, dz = self.S[j][1] - c.x, self.S[j][2] - c.z
+        local d = dx * dx + dz * dz
+        if d < bd then
+            bd = d
+            best = j
+        end
+    end
+    if c.idx > n * 0.8 and best < n * 0.2 then
+        if c.started then
+            c.lap = c.lap + 1
+        else
+            c.started = true
+        end
+    elseif c.idx < n * 0.2 and best > n * 0.8 then
+        c.lap = c.lap - 1
+    end
+    c.idx = best
+    c.off = bd > (TW / 2 + 1) ^ 2
+
+    -- lateral position and zones
+    local q = self.S[best]
+    local q2 = self.S[wrapi(best + 1, n)]
+    local dx, dz = q2[1] - q[1], q2[2] - q[2]
+    local l2 = math.sqrt(dx * dx + dz * dz)
+    if l2 < 0.0001 then l2 = 1 end
+    local lat = ((c.x - q[1]) * -dz + (c.z - q[2]) * dx) / l2
+    c.zn = nil
+    for zi = 1, #self.zones do
+        local z = self.zones[zi]
+        if wrapi(best - z.i0, n) <= (z.i1 - z.i0) and lat >= z.a - 0.8 and lat <= z.b + 0.8 then
+            c.zn = z.k
+            break
+        end
+    end
+    if c.zn == "oil" then
+        c.sl = 1.1 * st.oil
+    elseif c.sl > 0 then
+        c.sl = math.max(0, c.sl - dt)
+    end
+
+    -- wall collision
+    local dd = math.sqrt(bd)
+    c.wall_hit = false
+    if dd > WB - 1.3 then
+        local kk = (WB - 1.3) / dd
+        c.x = q[1] + (c.x - q[1]) * kk
+        c.z = q[2] + (c.z - q[2]) * kk
+        local df = ang_diff(math.atan2(dx, dz), c.h)
+        if c.bot then
+            c.h = c.h + df * math.min(1, 10 * dt)
+            if math.abs(c.v) < 8 then
+                c.vh = math.atan2(dx, dz)
+                c.v = math.max(c.v, 6)
+                c.wt2 = (c.wt2 or 0) + dt
+            else
+                c.wt2 = 0
+            end
+            if (c.wt2 or 0) > 1.2 then
+                c.x = q[1]
+                c.z = q[2]
+                c.h = math.atan2(dx, dz)
+                c.vh = c.h
+                c.v = 10
+                c.nt = math.max(c.nt, 40)
+                c.wt2 = 0
+            end
+        elseif c.v > 0 then
+            c.h = c.h + df * math.min(1, 3 * dt)
+        end
+        c.v = c.v * math.max(0, 1 - 2 * dt)
+        c.wall_hit = c.v > 12
+    else
+        c.wt2 = 0
+    end
+
+    -- bot stuck recovery
+    if c.bot and not c.fin then
+        if math.abs(c.v) < 2 then
+            c.stk = (c.stk or 0) + dt
+        else
+            c.stk = 0
+        end
+        if (c.stk or 0) > 1.8 then
+            local ang = math.atan2(dx, dz)
+            c.x = q[1]
+            c.z = q[2]
+            c.h = ang
+            c.vh = ang
+            c.v = 8
+            c.nt = math.max(c.nt, 35)
+            c.stk = 0
+        end
+    end
+end
+
+local function ai(self, c, map)
+    local n = #self.S
+    local t0 = self.S[wrapi(c.idx + 7, n)]
+    local t1 = self.S[wrapi(c.idx + 8, n)]
+    local tl = math.sqrt((t1[1] - t0[1]) ^ 2 + (t1[2] - t0[2]) ^ 2)
+    if tl < 0.0001 then tl = 1 end
+    local lat = 0
+    local obstacles = self.obstacles
+    local ob = nil
+    local bd = 99
+    for k = 1, #obstacles do
+        local o = obstacles[k]
+        local di = wrapi(o.i - c.idx, n)
+        if di > 2 and di < 26 and di < bd then
+            bd = di
+            ob = o
+        end
+    end
+    if ob then
+        local L = 5.4
+        local lo = ob.lat - ob.r - 1.6
+        local hi = ob.lat + ob.r + 1.6
+        if lo + L > L - hi then
+            lat = (-L + lo) / 2
+        else
+            lat = (hi + L) / 2
+        end
+    end
+    local zone = nil
+    for k = 1, #self.zones do
+        local z = self.zones[k]
+        local d0 = wrapi(z.i0 - c.idx, n)
+        local ins = wrapi(c.idx - z.i0, n) <= (z.i1 - z.i0)
+        local dd = ins and 0 or d0
+        if (ins or (d0 > 2 and d0 < 30)) and dd <= bd then
+            bd = dd
+            lat = -4.5 * (z.k == "oil" and 1 or 0.8)
+        end
+    end
+    local tx = t0[1] - (t1[2] - t0[2]) / tl * lat
+    local tz = t0[2] + (t1[1] - t0[1]) / tl * lat
+    local d = ang_diff(math.atan2(tx - c.x, tz - c.z), c.h)
+    local i = c.inp
+    i.s = math.max(-1, math.min(1, d * 2.5))
+    local tv = c.st.max * config.BD[self.sel.bd] * (1 - math.min(0.45, math.abs(d) * 0.9))
+    i.t = c.v < tv
+    i.b = c.v > tv + 8
+    i.n = self.sel.bd >= 1 and math.abs(d) < 0.06 and not c.off and c.nt > (self.sel.bd == 3 and 30 or 70)
+    if i.n then
+        i.t = true
+        i.b = false
+    end
+end
+
+-------------------------------------------------------------------------------
+-- collisions
+-------------------------------------------------------------------------------
+
+local function collide_cars(self, dt)
+    local cars = self.cars
+    for a = 1, #cars do
+        for b = a + 1, #cars do
+            local A = cars[a]
+            local B = cars[b]
+            local dx, dz = A.x - B.x, A.z - B.z
+            local d = math.sqrt(dx * dx + dz * dz)
+            if d < 3.6 and d > 0.0001 then
+                local p = (3.6 - d) * 0.5
+                local nx, nz = dx / d, dz / d
+                A.x = A.x + nx * p
+                A.z = A.z + nz * p
+                B.x = B.x - nx * p
+                B.z = B.z - nz * p
+                A.v = A.v * 0.97
+                B.v = B.v * 0.97
+            end
+        end
+    end
+end
+
+local function collide_obstacles(self)
+    local cars = self.cars
+    local obstacles = self.obstacles
+    for a = 1, #cars do
+        local c = cars[a]
+        for k = 1, #obstacles do
+            local o = obstacles[k]
+            local dx, dz = c.x - o.x, c.z - o.z
+            local d = math.sqrt(dx * dx + dz * dz)
+            local m = o.r + 1.4
+            if d < m and d > 0.0001 then
+                c.x = o.x + dx / d * m
+                c.z = o.z + dz / d * m
+                if (c.ot or 0) < self.gt then
+                    c.ot = self.gt + 0.5
+                    if c.v > 10 then
+                        self.last_crash = self.gt
+                    end
+                end
+                c.v = c.v * 0.5
+            end
+        end
+    end
+end
+
+-------------------------------------------------------------------------------
+-- scoring and order
+-------------------------------------------------------------------------------
+
+local function score(c)
+    if c.fin then
+        return 1e9 - c.ft
+    end
+    return c.lap * N + c.idx
+end
+
+local function standings(self)
+    local order = {}
+    for i = 1, #self.cars do
+        order[i] = self.cars[i]
+    end
+    table.sort(order, function(a, b)
+        return score(a) > score(b)
+    end)
+    return order
+end
+
+-------------------------------------------------------------------------------
+-- main update
+-------------------------------------------------------------------------------
+
+local function update_cameras(self)
+    self.views = {}
+    for k = 1, #self.humans do
+        local c = self.humans[k]
+        local d = ang_diff(c.h, c.ch)
+        c.ch = c.ch + d * math.min(1, 0.12)
+        local fx, fz = math.sin(c.ch), math.cos(c.ch)
+        local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
+        self.views[k] = {
+            pos = vmath.vector3(c.x - fx * 9.2 + (math.random() - 0.5) * rough, 4.6, c.z - fz * 9.2 + (math.random() - 0.5) * rough),
+            target = vmath.vector3(c.x + fx * 6, 1.5, c.z + fz * 6),
+            fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0)),
+        }
+    end
+    msg.post("@render:", "views", { views = self.views })
+end
+
+local function hud_update(self)
+    local cars = {}
+    for i = 1, #self.cars do
+        local c = self.cars[i]
+        cars[i] = { x = c.x, z = c.z, col = c.col }
+    end
+    local order = standings(self)
+    local place = {}
+    for i = 1, #order do
+        place[order[i]] = i
+    end
+    local humans = {}
+    for k = 1, #self.humans do
+        local c = self.humans[k]
+        local wr = false
+        local q = self.S[c.idx]
+        local q2 = self.S[wrapi(c.idx + 1, #self.S)]
+        local tl = math.sqrt((q2[1] - q[1]) ^ 2 + (q2[2] - q[2]) ^ 2)
+        if tl < 0.0001 then tl = 1 end
+        local dir = (c.v >= 0 and 1 or -1) * (math.sin(c.h) * (q2[1] - q[1]) + math.cos(c.h) * (q2[2] - q[2])) / tl
+        wr = math.abs(c.v) > 4 and dir < -0.25 and not c.fin
+        humans[k] = {
+            lap = math.min(c.lap + 1, self.sel.laps),
+            laps = self.sel.laps,
+            place = place[c] or 1,
+            total = #self.cars,
+            speed = math.floor(math.abs(c.v) * 3.6 + 0.5),
+            nitro = math.floor(c.nt),
+            warn = wr and "TERS YON" or (c.off and "PIST DISI" or (c.zn == "rough" and "BOZUK YOL" or (c.zn == "oil" and "KAYGAN ZEMIN" or nil))),
+            warn_kind = wr and "bad" or "warn",
+            fin = c.fin,
+        }
+    end
+    msg.post("/hud#gui", "hud", {
+        cd = self.cd,
+        cars = cars,
+        humans = humans,
+    })
+end
+
+function update(self, dt)
+    if dt > 0.08 then
+        dt = 0.08
+    end
+
+    if self.mode == "menu" then
+        self.menu_t = self.menu_t + dt
+        if self.menu_map ~= self.sel.m then
+            self.menu_map = self.sel.m
+            clear_world(self)
+            local map = config.MAPS[self.sel.m]
+            build_world(self, map)
+            msg.post("@render:", "sky", { color = vmath.vector4(map.sky[1], map.sky[2], map.sky[3], 1) })
+        end
+        local cx, cz, size = tracklib.bounds(self.S)
+        local t = self.menu_t * 0.18
+        self.views = {
+            {
+                pos = vmath.vector3(cx + math.cos(t) * size * 0.75, size * 0.42, cz + math.sin(t) * size * 0.75),
+                target = vmath.vector3(cx, 0, cz),
+                fov = math.rad(55),
+            }
+        }
+        msg.post("@render:", "views", { views = self.views })
+        return
+    end
+
+    if self.mode == "probe" then
+        return
+    end
+
+    if self.mode == "paused" then
+        return
+    end
+
+    local map = config.MAPS[self.sel.m]
+
+    if self.mode == "race" or self.mode == "results" then
+        self.cd = self.cd - dt
+        local cn = math.ceil(self.cd)
+        if self.cd > 0 and cn ~= self.lb then
+            self.lb = cn
+            sound.play("#s_beep", { gain = 0.6 })
+        end
+        if self.cd <= 0 and not self.go_played then
+            self.go_played = true
+            sound.play("#s_go", { gain = 0.7 })
+        end
+
+        local running = self.cd <= 0 and not self.race_over
+        if self.cd <= 0 then
+            self.gt = self.gt + dt
+        end
+
+        for i = 1, #self.cars do
+            local c = self.cars[i]
+            if c.fin then
+                local dec = 35 * dt
+                c.v = math.max(0, c.v - dec)
+                c.inp.t = false
+                c.inp.b = false
+                c.inp.s = 0
+                c.inp.n = false
+            elseif self.cd > 0 then
+                c.inp.t = false
+                c.inp.b = false
+                c.inp.s = 0
+                c.inp.n = false
+            elseif c.bot and running then
+                ai(self, c, map)
+            elseif not c.bot then
+                read_input(self, c, c.human)
+            end
+
+            if running or c.fin or self.cd > 0 then
+                local was_fin = c.fin
+                step_car(self, c, dt, map)
+                if not was_fin and c.lap >= self.sel.laps then
+                    c.fin = true
+                    c.ft = self.gt
+                    if not c.bot then
+                        sound.play("#s_finish", { gain = 0.7 })
+                        self.new_record = save_best(self, c.ft)
+                    end
+                end
+            end
+        end
+
+        collide_cars(self, dt)
+        collide_obstacles(self)
+
+        -- nitro / crash / lap sounds
+        for i = 1, #self.humans do
+            local c = self.humans[i]
+            if c.nb and not c.nb_prev then
+                sound.play("#s_nitro", { gain = 0.5 })
+            end
+            c.nb_prev = c.nb
+        end
+
+        if self.last_crash and self.gt - self.last_crash < 0.05 then
+            sound.play("#s_crash", { gain = 0.6 })
+            self.last_crash = nil
+        end
+
+        -- apply transforms
+        for i = 1, #self.cars do
+            local c = self.cars[i]
+            local y = 0
+            if c.zn == "rough" and c.v > 5 then
+                y = math.random() * 0.12 * (1 - c.st.rf) * 2.2
+            end
+            if map.hop then
+                y = y + math.abs(math.sin(self.gt * 2.5 + i * 0.1)) * 0.35 * math.min(1, math.abs(c.v) / 40)
+            end
+            go.set_position(vmath.vector3(c.x, y, c.z), c.id)
+            go.set_rotation(vmath.quat_rotation_y(c.vh), c.id)
+        end
+
+        update_cameras(self)
+        hud_update(self)
+
+        -- engine sound level
+        local fastest = 0
+        for i = 1, #self.humans do
+            fastest = math.max(fastest, math.abs(self.humans[i].v))
+        end
+        local g = 0.16 + math.min(0.4, fastest / 150)
+        if self.sel.eng == 1 then
+            sound.set_gain("#s_engine", g)
+        else
+            sound.set_gain("#s_engine", 0)
+        end
+
+        if not self.race_over then
+            local all_done = #self.humans > 0
+            for i = 1, #self.humans do
+                if not self.humans[i].fin then
+                    all_done = false
+                end
+            end
+            if all_done then
+                self.race_over = true
+                self.mode = "results"
+                self.end_timer = 1.4
+            end
+        elseif self.end_timer > 0 then
+            self.end_timer = self.end_timer - dt
+            if self.end_timer <= 0 then
+                msg.post("/hud#gui", "results", {
+                    rows = self_result_rows(self),
+                    record = self.new_record,
+                })
+            end
+        end
+    end
+end
+
+function self_result_rows(self)
+    local order = standings(self)
+    local rows = {}
+    for i = 1, #order do
+        local c = order[i]
+        rows[i] = {
+            place = i,
+            name = c.bot and "BOT" or ("OYUNCU " .. (c.human or 1)),
+            car = c.st.n,
+            time = c.fin and string.format("%.1f", c.ft) or "-",
+            col = c.col,
+            fin = c.fin,
+        }
+    end
+    return rows
+end
+
+-------------------------------------------------------------------------------
+-- messages from GUI
+-------------------------------------------------------------------------------
+
+function on_message(self, message_id, message, sender)
+    if message_id == hash("sel") then
+        local f = message.field
+        local v = message.value
+        if f == "p" then
+            self.sel.p = v
+        elseif f == "m" then
+            self.sel.m = v
+        elseif f == "laps" then
+            self.sel.laps = v
+        elseif f == "obs" then
+            self.sel.obs = v
+        elseif f == "bd" then
+            self.sel.bd = v
+        elseif f == "eng" then
+            self.sel.eng = v
+        elseif f == "mus" then
+            self.sel.mus = v
+        elseif f == "sfx" then
+            self.sel.sfx = v
+        elseif f == "c1" then
+            self.sel.c[1] = v
+        elseif f == "c2" then
+            self.sel.c[2] = v
+        elseif f == "col1" then
+            self.sel.col[1] = v
+        elseif f == "col2" then
+            self.sel.col[2] = v
+        end
+    elseif message_id == hash("start") then
+        sound.play("#s_click", { gain = 0.6 })
+        start_race(self)
+    elseif message_id == hash("to_menu") then
+        to_menu(self)
+    elseif message_id == hash("restart") then
+        start_race(self)
+    elseif message_id == hash("resume") then
+        self.mode = "race"
+    elseif message_id == hash("touch") then
+        self.touch[message.key] = message.value
+    elseif message_id == hash("pause_req") then
+        if self.mode == "race" or self.mode == "paused" then
+            self.mode = (self.mode == "race") and "paused" or "race"
+            msg.post("/hud#gui", "pause", { on = self.mode == "paused" })
+        end
+    elseif message_id == hash("request_menu") then
+        msg.post("/hud#gui", "menu", self_menu_data(self))
+    end
+end

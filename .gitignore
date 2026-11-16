@@ -1,0 +1,13 @@
+# Defold derleme çıktıları ve editör önbelleği
+/build/
+/.internal/
+*.darc
+
+# Editörün kişisel durumu (açık sekmeler, breakpoint'ler)
+.editor_settings
+.otomatik-yukleme.log
+
+# OS / editör artıkları
+.DS_Store
+Thumbs.db
+*.log

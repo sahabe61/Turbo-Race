@@ -1,0 +1,75 @@
+local MSG_VIEWS = hash("views")
+local MSG_SKY = hash("sky")
+
+function init(self)
+    self.world = render.predicate({ "world" })
+    self.gui = render.predicate({ "gui" })
+    self.clear = {
+        [graphics.BUFFER_TYPE_COLOR0_BIT] = vmath.vector4(0.30, 0.50, 0.75, 1.0),
+        [graphics.BUFFER_TYPE_DEPTH_BIT] = 1,
+        [graphics.BUFFER_TYPE_STENCIL_BIT] = 0
+    }
+    self.views = {
+        { pos = vmath.vector3(0, 40, -60), target = vmath.vector3(0, 0, 0), fov = 1.0 }
+    }
+end
+
+local printed = false
+
+function update(self)
+    local ww = render.get_window_width()
+    local wh = render.get_window_height()
+    if ww <= 0 or wh <= 0 then
+        return
+    end
+    if not printed then
+        printed = true
+        print("RENDER: window " .. ww .. "x" .. wh)
+    end
+
+    render.set_depth_mask(true)
+    render.set_stencil_mask(0xff)
+    render.clear(self.clear)
+
+    render.enable_state(graphics.STATE_DEPTH_TEST)
+    render.enable_state(graphics.STATE_BLEND)
+    render.enable_state(graphics.STATE_CULL_FACE)
+    render.set_blend_func(graphics.BLEND_FACTOR_SRC_ALPHA, graphics.BLEND_FACTOR_ONE_MINUS_SRC_ALPHA)
+
+    local views = self.views
+    local n = #views
+    if n > 0 then
+        local vw = ww / n
+        for i = 1, n do
+            local v = views[i]
+            render.set_viewport((i - 1) * vw, 0, vw, wh)
+            render.set_view(vmath.matrix4_look_at(v.pos, v.target, vmath.vector3(0, 1, 0)))
+            render.set_projection(vmath.matrix4_perspective(v.fov, vw / wh, 1.5, 3200))
+            render.draw(self.world)
+        end
+    end
+
+    render.disable_state(graphics.STATE_CULL_FACE)
+    render.disable_state(graphics.STATE_DEPTH_TEST)
+
+    render.set_viewport(0, 0, ww, wh)
+    render.set_view(vmath.matrix4())
+    render.set_projection(vmath.matrix4_orthographic(0, ww, 0, wh, -1, 1))
+    render.enable_state(graphics.STATE_STENCIL_TEST)
+    render.draw(self.gui)
+    render.disable_state(graphics.STATE_STENCIL_TEST)
+
+    render.disable_state(graphics.STATE_BLEND)
+end
+
+function on_message(self, message_id, message)
+    if message_id == MSG_VIEWS then
+        if message.views then
+            self.views = message.views
+        end
+    elseif message_id == MSG_SKY then
+        if message.color then
+            self.clear[graphics.BUFFER_TYPE_COLOR0_BIT] = message.color
+        end
+    end
+end

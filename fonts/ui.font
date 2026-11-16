@@ -1,0 +1,6 @@
+font: "/fonts/segoeui.ttf"
+material: "/builtins/fonts/font-vector.material"
+vector_font_mode: VECTOR_FONT_MODE_VECTOR
+runtime: true
+styles { name: "default" }
+characters: " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~ÇĞİÖŞÜçğıöşü°"

@@ -1,0 +1,3 @@
+mesh: "/builtins/assets/gltf/cube.gltf"
+material: "/materials/block.material"
+name: "cube"

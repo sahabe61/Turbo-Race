@@ -1,0 +1,76 @@
+key_trigger {
+  input: KEY_W
+  action: "p1_gas"
+}
+key_trigger {
+  input: KEY_S
+  action: "p1_brake"
+}
+key_trigger {
+  input: KEY_A
+  action: "p1_left"
+}
+key_trigger {
+  input: KEY_D
+  action: "p1_right"
+}
+key_trigger {
+  input: KEY_LSHIFT
+  action: "p1_nitro"
+}
+key_trigger {
+  input: KEY_SPACE
+  action: "p1_nitro"
+}
+key_trigger {
+  input: KEY_UP
+  action: "p2_gas"
+}
+key_trigger {
+  input: KEY_DOWN
+  action: "p2_brake"
+}
+key_trigger {
+  input: KEY_LEFT
+  action: "p2_left"
+}
+key_trigger {
+  input: KEY_RIGHT
+  action: "p2_right"
+}
+key_trigger {
+  input: KEY_ENTER
+  action: "p2_nitro"
+}
+key_trigger {
+  input: KEY_RSHIFT
+  action: "p2_nitro"
+}
+key_trigger {
+  input: KEY_P
+  action: "pause"
+}
+key_trigger {
+  input: KEY_ESC
+  action: "pause"
+}
+key_trigger {
+  input: KEY_R
+  action: "restart"
+}
+key_trigger {
+  input: KEY_M
+  action: "menu"
+}
+mouse_trigger {
+  input: MOUSE_BUTTON_LEFT
+  action: "click"
+}
+mouse_trigger {
+  input: MOUSE_BUTTON_LEFT
+  action: "touch"
+}
+mouse_trigger {
+  input: MOUSE_BUTTON_RIGHT
+  action: "touch"
+}
