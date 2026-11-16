@@ -1,4 +1,4 @@
-# Turbo Yarış (Defold)
+# Turbo Race (Defold)
 
 Defold ile yapılan 3D yarış oyunu.
 
@@ -18,6 +18,5 @@ Otomatik yükleme günlüğü: `.otomatik-yukleme.log`
 ## Notlar
 
 - `build/` ve `.internal/` klasörleri depoya dahil edilmez.
-- Windows açılışında görev zamanlayıcıdaki **DefoldYarisOtomatik** görevi izleyiciyi başlatır.
-  Kapatmak için: `schtasks /end /tn DefoldYarisOtomatik` ve `schtasks /change /tn DefoldYarisOtomatik /disable`
-
+- Windows açılışında görev zamanlayıcıdaki **TurboRaceOtomatik** görevi izleyiciyi başlatır.
+  Kapatmak için: `schtasks /end /tn TurboRaceOtomatik` ve `schtasks /change /tn TurboRaceOtomatik /disable`

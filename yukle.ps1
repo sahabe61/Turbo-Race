@@ -6,7 +6,9 @@ param([string]$Mesaj)
 
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
-$git = (Get-Command git -ErrorAction Stop).Source
+$git = (Get-Command git -ErrorAction SilentlyContinue).Source
+if (-not $git) { $git = "C:\Program Files\Git\cmd\git.exe" }
+if (-not (Test-Path $git)) { throw "git bulunamadi. Git kurulu mu?" }
 
 if (-not $Mesaj) { $Mesaj = "Guncelleme: " + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") }
 

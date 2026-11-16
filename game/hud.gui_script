@@ -154,7 +154,7 @@ local function build_menu(self)
     box(self, 675, 360, 2, VH - 64, { 0.95, 0.58, 0.12, 0.70 })
 
     -- header
-    txt(self, 40, 650, "TURBO YARIŞ 3D", 1.65, C_ORANGE, gui.PIVOT_W)
+    txt(self, 40, 650, "TURBO RACE 3D", 1.65, C_ORANGE, gui.PIVOT_W)
     txt(self, 42, 608, "8 ARAÇ  ·  6 HARİTA  ·  NİTRO  ·  BÖLÜNMÜŞ EKRAN", 0.36, C_GRAY, gui.PIVOT_W)
     box(self, 40, 586, 596, 2, { 1, 1, 1, 0.08 }, gui.PIVOT_W)
 

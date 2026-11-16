@@ -1,7 +1,7 @@
 # Otomatik izleyici: proje klasorundeki degisiklikleri belirli araliklarla
 # kontrol eder, commit'ler ve GitHub'a gonderir.
 # Elle baslatmak icin:  powershell -ExecutionPolicy Bypass -File .\otomatik.ps1
-# Bu dosya, "defold-yaris" klasorundeki her degisikligi otomatik yukler.
+# Bu dosya, "turbo-race" klasorundeki her degisikligi otomatik yukler.
 
 $ErrorActionPreference = "Continue"
 Set-Location -LiteralPath $PSScriptRoot
@@ -19,7 +19,7 @@ function Yaz([string]$m) {
 }
 
 # Ayni anda iki izleyici calismasin
-$mutex = New-Object System.Threading.Mutex($false, "Global\defold-yaris-otomatik-yukleme")
+$mutex = New-Object System.Threading.Mutex($false, "Global\turbo-race-otomatik-yukleme")
 if (-not $mutex.WaitOne(0)) {
     Yaz "Baska bir izleyici zaten calisiyor. Cikiliyor."
     exit 0

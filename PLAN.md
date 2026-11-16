@@ -1,4 +1,4 @@
-# Turbo Yarış 3D — Defold portu
+# Turbo Race 3D — Defold portu
 
 ## Durum (son güncelleme: 14.11.2026)
 - [x] Defold 1.14.1 kurulu: `C:\Users\kayra\Documents\Defold\Defold.exe`
