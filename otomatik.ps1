@@ -6,6 +6,11 @@
 $ErrorActionPreference = "Continue"
 Set-Location -LiteralPath $PSScriptRoot
 
+# Sifre/parola soran pencereler acilmasin, islem takilmasin
+$env:GIT_TERMINAL_PROMPT = "0"
+$env:GCM_INTERACTIVE = "never"
+$env:GIT_ASKPASS = "echo"
+
 $log = Join-Path $PSScriptRoot ".otomatik-yukleme.log"
 function Yaz([string]$m) {
     $satir = "[" + (Get-Date -Format "yyyy-MM-dd HH:mm:ss") + "] " + $m
@@ -43,11 +48,12 @@ while ($true) {
         if ($say -match '^\d+$') { $bekleyen = [int]$say }
 
         if ($bekleyen -gt 0) {
+            Yaz "Gonderiliyor: $bekleyen commit..."
             $push = & $git push 2>&1
             if ($LASTEXITCODE -eq 0) {
                 Yaz "$bekleyen commit GitHub'a gonderildi."
             } else {
-                Yaz ("Push basarisiz (internet yoksa sonra tekrar dener): " + ($push -join " ").Trim())
+                Yaz ("Push basarisiz (internet yoksa sonra tekrar dener): " + (($push | Out-String).Trim()))
             }
         }
     } catch {
