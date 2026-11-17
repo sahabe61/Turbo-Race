@@ -855,10 +855,13 @@ function update(self, dt)
         end
         local cx, cz, size = tracklib.bounds(self.S)
         local t = self.menu_t * 0.18
+        local dist = size * 0.75
+        -- keep the whole track in the visible right half (the left half is the menu panel)
+        local off = size * 0.34
         self.views = {
             {
-                pos = vmath.vector3(cx + math.cos(t) * size * 0.75, size * 0.42, cz + math.sin(t) * size * 0.75),
-                target = vmath.vector3(cx, 0, cz),
+                pos = vmath.vector3(cx + math.cos(t) * dist, size * 0.42, cz + math.sin(t) * dist),
+                target = vmath.vector3(cx - math.sin(t) * off, 0, cz + math.cos(t) * off),
                 fov = math.rad(55),
             }
         }
