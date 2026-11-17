@@ -146,7 +146,7 @@ local function build_menu(self)
     local sel = self.sel
 
     -- dim the live map, then lay a solid settings panel over the left side
-    box(self, 640, 360, VW, VH, { 0.02, 0.03, 0.06, 0.52 })
+    box(self, 640, 360, VW, VH, { 0.02, 0.03, 0.06, 0.22 })
     box(self, 338, 360, 676, VH, { 0.03, 0.05, 0.09, 0.96 })
     box(self, 678, 360, 5, VH, { 0, 0, 0, 0.20 })
     box(self, 684, 360, 9, VH, { 0, 0, 0, 0.11 })
