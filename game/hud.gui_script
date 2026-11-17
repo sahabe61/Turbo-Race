@@ -226,20 +226,10 @@ local function build_menu(self)
     ---------------------------------------------------------------------------
     local map = config.MAPS[sel.m]
 
-    -- preview frame
-    box(self, 976, 683, 544, 2, { 1, 1, 1, 0.12 })
-    box(self, 976, 321, 544, 2, { 1, 1, 1, 0.12 })
-    box(self, 704, 502, 2, 362, { 1, 1, 1, 0.12 })
-    box(self, 1248, 502, 2, 362, { 1, 1, 1, 0.12 })
-    box(self, 717, 683, 26, 3, C_ORANGE)
-    box(self, 704, 671, 3, 26, C_ORANGE)
-    box(self, 1235, 683, 26, 3, C_ORANGE)
-    box(self, 1247, 671, 3, 26, C_ORANGE)
-    box(self, 717, 321, 26, 3, C_ORANGE)
-    box(self, 704, 334, 3, 26, C_ORANGE)
-    box(self, 1235, 321, 26, 3, C_ORANGE)
-    box(self, 1247, 334, 3, 26, C_ORANGE)
-    txt(self, 704, 700, "CANLI HARİTA ÖNİZLEME", 0.34, { 0.80, 0.84, 0.90 }, gui.PIVOT_W)
+    -- live preview badge (top right)
+    img(self, 1248, 700, 208, 30, "pill", { 0.02, 0.03, 0.06, 0.62 }, gui.PIVOT_E)
+    img(self, 1062, 700, 9, 9, "circle", { 0.42, 0.92, 0.55 })
+    txt(self, 1078, 700, "CANLI HARİTA ÖNİZLEME", 0.32, { 0.84, 0.88, 0.94 }, gui.PIVOT_W)
 
     -- map name bar inside the preview
     img(self, 976, 342, 536, 40, "card", { 0.02, 0.03, 0.06, 0.82 })
