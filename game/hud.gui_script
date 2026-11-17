@@ -232,9 +232,9 @@ local function build_menu(self)
     txt(self, 1078, 700, "CANLI HARİTA ÖNİZLEME", 0.32, { 0.84, 0.88, 0.94 }, gui.PIVOT_W)
 
     -- map name + record, as two compact capsules over the live map
-    img(self, 720, 342, 262, 38, "card", { 0.02, 0.03, 0.06, 0.82 }, gui.PIVOT_W)
+    img(self, 720, 342, 204, 38, "card", { 0.02, 0.03, 0.06, 0.82 }, gui.PIVOT_W)
     txt(self, 738, 342, map.name .. "  ·  " .. sel.laps .. " TUR", 0.42, C_WHITE, gui.PIVOT_W)
-    img(self, 1232, 342, 208, 38, "card", { 0.02, 0.03, 0.06, 0.82 }, gui.PIVOT_E)
+    img(self, 1232, 342, 162, 38, "card", { 0.02, 0.03, 0.06, 0.82 }, gui.PIVOT_E)
     txt(self, 1214, 342, "REKOR " .. fmt_time(self.best[sel.m .. "_" .. sel.laps .. "_" .. sel.obs]), 0.30, C_GRAY, gui.PIVOT_E)
 
     -- selected cars
