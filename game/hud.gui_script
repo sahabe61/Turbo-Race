@@ -158,6 +158,11 @@ local function build_menu(self)
     txt(self, 42, 608, "8 ARAÇ  ·  6 HARİTA  ·  NİTRO  ·  BÖLÜNMÜŞ EKRAN", 0.36, C_GRAY, gui.PIVOT_W)
     box(self, 40, 586, 596, 2, { 1, 1, 1, 0.08 }, gui.PIVOT_W)
 
+    -- touch exit (no keyboard needed)
+    img(self, 614, 650, 112, 40, "btn", { 0.11, 0.15, 0.22, 0.96 })
+    txt(self, 614, 650, "ÇIKIŞ", 0.40, C_WHITE)
+    self.btns[#self.btns + 1] = { x = 614, y = 650, w = 112, h = 40, act = { "quit" } }
+
     -- segmented choice (player count, laps, bot difficulty)
     local function seg(x, y, w, h, label, on, act)
         img(self, x, y, w + 6, h + 6, "btn", { 0, 0, 0, 0.30 })
@@ -219,7 +224,7 @@ local function build_menu(self)
     setting(134, "SES EFEKTLERİ", sel.sfx == 1, { "sfx" })
     setting(82, "MOTOR SESİ", sel.eng == 1, { "eng" })
 
-    txt(self, 40, 34, "FARE İLE TIKLA   ·   P: DURAKLAT   ·   R: YENİDEN BAŞLAT", 0.32, { 0.50, 0.56, 0.66 }, gui.PIVOT_W)
+    txt(self, 40, 34, "DOKUNMATİK KONTROL   ·   DURAKLAT: ÜST ORTA DÜĞME   ·   NİTRO: ALT ORTA", 0.30, { 0.50, 0.56, 0.66 }, gui.PIVOT_W)
 
     ---------------------------------------------------------------------------
     -- right side: live map preview + start buttons
@@ -463,6 +468,16 @@ local function build_hud(self)
         local nlab = txt(self, x0 + nx + (two and 14 or 16), ny + (two and 4 or 9), "NITRO", two and 0.44 or 0.50, { 1, 1, 1, 0.94 })
         reg(nx, ny, nw, nh, "p" .. k .. "_nitro", { base = nbase, bar = nbar, icon = nbolt, lab = nlab, glow = nglow, acc = nacc })
 
+        -- touch pause button (between the info panel and the minimap)
+        local pax = x0 + (two and 362 or self.halfw / 2)
+        local pay = VH - 30
+        img(self, pax, pay, 54, 54, "glow", { 1, 1, 1, 0.05 })
+        img(self, pax, pay, 44, 44, "circle", { 0.03, 0.05, 0.08, 0.58 })
+        img(self, pax, pay, 36, 36, "ring", { 1, 1, 1, 0.18 })
+        img(self, pax - 6, pay, 5, 17, "pill", { 1, 1, 1, 0.88 })
+        img(self, pax + 6, pay, 5, 17, "pill", { 1, 1, 1, 0.88 })
+        self.btns[#self.btns + 1] = { x = pax, y = pay, w = 58, h = 58, act = { "pause_btn" } }
+
         self.panels[k] = panel
     end
 end
@@ -527,38 +542,61 @@ end
 local function build_results(self, msg)
     clear_ui(self)
     self.mode = "over"
-    box(self, VW / 2, VH / 2, VW, VH, { 0, 0, 0, 0.72 })
-    box(self, VW / 2, VH / 2, 760, 520, C_DARK)
-    txt(self, VW / 2, 566, "YARIŞ BİTTİ", 1.0, C_ORANGE)
+    box(self, VW / 2, VH / 2, VW, VH, { 0, 0, 0, 0.76 })
+    img(self, VW / 2, VH / 2, 820, 560, "card", { 0.06, 0.08, 0.13, 0.98 })
+    txt(self, VW / 2, 604, "YARIŞ BİTTİ", 1.0, C_ORANGE)
     if msg.record then
-        txt(self, VW / 2, 526, "YENİ REKOR!", 0.6, { 0.4, 1, 0.5 })
+        txt(self, VW / 2, 570, "YENİ REKOR!", 0.6, { 0.4, 1, 0.5 })
     end
     local rows = msg.rows or {}
     for i = 1, #rows do
         local r = rows[i]
-        local y = 490 - (i - 1) * 32
-        box(self, VW / 2 - 350, y, 12, 26, r.col)
-        txt(self, VW / 2 - 320, y, r.place .. ".  " .. r.name .. "  ·  " .. r.car, 0.46, C_WHITE, gui.PIVOT_W)
+        local y = 512 - (i - 1) * 34
+        img(self, VW / 2 - 352, y, 13, 24, "pill", r.col)
+        txt(self, VW / 2 - 322, y, r.place .. ".  " .. r.name .. "  ·  " .. r.car, 0.52, C_WHITE, gui.PIVOT_W)
         if r.fin then
-            txt(self, VW / 2 + 340, y, r.time .. " sn", 0.46, C_GRAY, gui.PIVOT_E)
+            txt(self, VW / 2 + 342, y, r.time .. " sn", 0.52, C_GRAY, gui.PIVOT_E)
         else
-            txt(self, VW / 2 + 340, y, "YARIŞI BIRAKTI", 0.42, C_DIM, gui.PIVOT_E)
+            txt(self, VW / 2 + 342, y, "YARIŞI BIRAKTI", 0.46, C_DIM, gui.PIVOT_E)
         end
     end
-    button(self, VW / 2 - 170, 120, 280, 66, "TEKRAR YARIŞ", C_ORANGE, { "restart" }, { 0.08, 0.08, 0.08 }, 0.6)
-    button(self, VW / 2 + 170, 120, 280, 66, "ANA MENÜ", C_CARD_ON, { "menu" }, C_WHITE, 0.6)
+    img(self, VW / 2 - 158, 132, 300, 76, "btn", C_ORANGE)
+    txt(self, VW / 2 - 158, 132, "TEKRAR YARIŞ", 0.58, { 0.09, 0.06, 0.02 })
+    self.btns[#self.btns + 1] = { x = VW / 2 - 158, y = 132, w = 300, h = 76, act = { "restart" } }
+
+    img(self, VW / 2 + 158, 132, 300, 76, "btn", { 0.11, 0.15, 0.22, 0.98 })
+    txt(self, VW / 2 + 158, 132, "ANA MENÜ", 0.58, C_WHITE)
+    self.btns[#self.btns + 1] = { x = VW / 2 + 158, y = 132, w = 300, h = 76, act = { "menu" } }
 end
 
 local function build_pause(self)
     clear_ui(self)
     self.mode = "pause"
-    box(self, VW / 2, VH / 2, VW, VH, { 0, 0, 0, 0.65 })
-    box(self, VW / 2, VH / 2, 620, 360, C_DARK)
-    txt(self, VW / 2, 500, "DURAKLATILDI", 0.9, C_WHITE)
-    button(self, VW / 2 - 160, 400, 280, 60, "DEVAM ET", C_ORANGE, { "resume" }, { 0.08, 0.08, 0.08 }, 0.6)
-    button(self, VW / 2 + 160, 400, 280, 60, "ANA MENÜ", C_CARD_ON, { "menu" }, C_WHITE, 0.6)
-    button(self, VW / 2, 300, 440, 52, (self.sel.eng == 1) and "MOTOR SESİ: AÇIK" or "MOTOR SESİ: KAPALI", C_CARD, { "eng" }, C_WHITE, 0.48)
-    button(self, VW / 2, 236, 440, 52, (self.sel.sfx == 1) and "SES EFEKTLERİ: AÇIK" or "SES EFEKTLERİ: KAPALI", C_CARD, { "sfx" }, C_WHITE, 0.48)
+    box(self, VW / 2, VH / 2, VW, VH, { 0, 0, 0, 0.70 })
+    img(self, VW / 2, VH / 2, 700, 440, "card", { 0.06, 0.08, 0.13, 0.98 })
+    txt(self, VW / 2, 520, "DURAKLATILDI", 0.95, C_ORANGE)
+    txt(self, VW / 2, 484, "Dokunarak devam edebilirsin", 0.42, C_GRAY)
+
+    img(self, VW / 2 - 158, 414, 292, 70, "btn", C_ORANGE)
+    txt(self, VW / 2 - 158, 414, "DEVAM ET", 0.62, { 0.09, 0.06, 0.02 })
+    self.btns[#self.btns + 1] = { x = VW / 2 - 158, y = 414, w = 292, h = 70, act = { "resume" } }
+
+    img(self, VW / 2 + 158, 414, 292, 70, "btn", { 0.11, 0.15, 0.22, 0.98 })
+    txt(self, VW / 2 + 158, 414, "YENİDEN BAŞLAT", 0.5, C_WHITE)
+    self.btns[#self.btns + 1] = { x = VW / 2 + 158, y = 414, w = 292, h = 70, act = { "restart" } }
+
+    img(self, VW / 2, 330, 608, 58, "btn", { 0.09, 0.12, 0.18, 0.98 })
+    txt(self, VW / 2, 330, "ANA MENÜ", 0.5, C_WHITE)
+    self.btns[#self.btns + 1] = { x = VW / 2, y = 330, w = 608, h = 58, act = { "menu" } }
+
+    local function row(y, label, on, act)
+        img(self, VW / 2, y, 608, 48, "btn", { 0.07, 0.10, 0.15, 0.96 })
+        txt(self, VW / 2 - 286, y, label, 0.4, C_WHITE, gui.PIVOT_W)
+        txt(self, VW / 2 + 286, y, on and "AÇIK" or "KAPALI", 0.36, on and { 0.42, 0.92, 0.55 } or { 0.52, 0.58, 0.68 }, gui.PIVOT_E)
+        self.btns[#self.btns + 1] = { x = VW / 2, y = y, w = 608, h = 48, act = act }
+    end
+    row(258, "MOTOR SESİ", self.sel.eng == 1, { "eng" })
+    row(198, "SES EFEKTLERİ", self.sel.sfx == 1, { "sfx" })
 end
 
 -------------------------------------------------------------------------------
@@ -634,6 +672,10 @@ local function do_action(self, act)
         build_hud(self)
         update_hud(self, self.last_hud or {})
         hud_post("resume")
+    elseif a == "pause_btn" then
+        hud_post("pause_req")
+    elseif a == "quit" then
+        msg.post("@system:", "exit", { code = 0 })
     end
 end
 
@@ -745,32 +787,79 @@ function on_message(self, message_id, message, sender)
     end
 end
 
-function on_input(self, action_id, action)
-    if action_id ~= hash("touch") then
+-- Menü/overlay butonları. Aynı dokunuş hem fare hem dokunmatik yoluyla
+-- gelebildiği için (bazı platformlar dokunuşu fareye çevirir) kısa süreli
+-- bir koruma ile çift tetiklenmeyi engelliyoruz.
+local function now_s()
+    if socket and socket.gettime then
+        return socket.gettime()
+    end
+    return os.clock()
+end
+
+local function menu_tap(self, x, y)
+    local now = now_s()
+    local g = self.tapguard
+    if g and (now - g.t) < 0.08 and math.abs(g.x - x) < 40 and math.abs(g.y - y) < 40 then
+        return true
+    end
+    local act = hit(self, x, y)
+    if not act then
+        return false
+    end
+    self.tapguard = { t = now, x = x, y = y }
+    do_action(self, act)
+    return true
+end
+
+local function tap_press(self, x, y, id)
+    if menu_tap(self, x, y) then
         return
     end
+    local key = hit_pad(self, x, y)
+    if key and not self.touchmap[id] then
+        self.touchmap[id] = key
+        set_pad_active(self, key, true)
+        hud_post("touch", { key = key, value = true })
+    end
+end
+
+local function tap_release(self, id)
+    local key = self.touchmap[id]
+    if key then
+        self.touchmap[id] = nil
+        set_pad_active(self, key, false)
+        hud_post("touch", { key = key, value = false })
+    end
+end
+
+-- Çoklu dokunuş: her parmak kendi pedini kontrol eder. Menüler de
+-- (fare emülasyonu olmayan cihazlarda) dokunuşla çalışsın diye önce
+-- buton deneniyor; çift tetiklenme menu_tap korumasıyla engelleniyor.
+function on_input(self, action_id, action)
     if action_id == hash("touch") then
-        local x, y = action.x, action.y
+        -- fare / tek dokunuş
         if action.pressed then
-            local act = hit(self, x, y)
-            if act then
-                do_action(self, act)
-                return
-            end
-            local key = hit_pad(self, x, y)
-            if key then
-                local id = action.touch_id or 0
-                self.touchmap[id] = key
-                set_pad_active(self, key, true)
-                hud_post("touch", { key = key, value = true })
-            end
+            tap_press(self, action.x, action.y, 0)
         elseif action.released then
-            local id = action.touch_id or 0
-            local key = self.touchmap[id]
-            if key then
-                set_pad_active(self, key, false)
-                hud_post("touch", { key = key, value = false })
-                self.touchmap[id] = nil
+            tap_release(self, 0)
+        end
+    elseif action_id == hash("touch_multi") and action.touch then
+        for i = 1, #action.touch do
+            local t = action.touch[i]
+            local id = t.id or i
+            if t.pressed then
+                menu_tap(self, t.x, t.y)
+                if not self.touchmap[id] then
+                    local key = hit_pad(self, t.x, t.y)
+                    if key then
+                        self.touchmap[id] = key
+                        set_pad_active(self, key, true)
+                        hud_post("touch", { key = key, value = true })
+                    end
+                end
+            elseif t.released then
+                tap_release(self, id)
             end
         end
     end

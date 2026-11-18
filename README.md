@@ -2,6 +2,19 @@
 
 Defold ile yapılan 3D yarış oyunu.
 
+## Kontroller
+
+Oyunun tamamı dokunmatik ile oynanabilir (menüler, araç/renk seçimi, yarış,
+duraklatma, sonuç ekranı).
+
+- **Direksiyon:** sol alttaki `<` `>` tuşları (basılı tutulur)
+- **Gaz / Fren:** sağ alttaki pedallar
+- **Nitro:** alt ortadaki NITRO düğmesi
+- **Duraklat:** üst ortadaki düğme
+- **2 oyuncu:** her yarım ekranın kendi düğmeleri vardır, çoklu dokunuş desteklenir
+- **Klavye (isteğe bağlı):** 1. oyuncu W/S/A/D + SHIFT/SPACE + P/ESC + R + M,
+  2. oyuncu ok tuşları + ENTER/RSHIFT
+
 ## Geliştirme
 
 Defold 1.14.1 ile açılır (`game.project`).
