@@ -256,9 +256,9 @@ local function make_zones(self, map)
             self.zones[#self.zones + 1] = { i0 = i0, i1 = i0 + len, a = -8, b = 8, k = "rough" }
         end
     end
-    place(9, { 0.95, 1.00, 1.06 }, "oil", "#slipfactory", 14)
+    place(9, { 0.95, 1.00, 1.06 }, "oil", "#slipfactory", 7)
     place(9, { 0.95, 1.00, 1.06 }, "oil", "#slipfactory")
-    place(14, { 1.00, 0.97, 0.93 }, "rough", "#roughfactory", 34)
+    place(14, { 1.00, 0.97, 0.93 }, "rough", "#roughfactory", 15)
     place(14, { 1.00, 0.97, 0.93 }, "rough", "#roughfactory")
 end
 
