@@ -1,7 +1,3 @@
 mesh: "/builtins/assets/gltf/cube.gltf"
-material: "/materials/zone.material"
-textures {
-  name: "tex0"
-  texture: "/textures/ice.png"
-}
+material: "/materials/slip.material"
 name: "zone_slip"
