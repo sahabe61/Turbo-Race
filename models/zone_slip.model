@@ -1,3 +1,4 @@
 mesh: "/builtins/assets/gltf/cube.gltf"
-material: "/materials/slip.material"
+material: "/materials/zone.material"
+textures: "/textures/ice.png"
 name: "zone_slip"
