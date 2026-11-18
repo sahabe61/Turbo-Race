@@ -1,7 +1,3 @@
 mesh: "/builtins/assets/gltf/cube.gltf"
-material: "/materials/zone.material"
-textures {
-  name: "tex0"
-  texture: "/textures/rough.png"
-}
+material: "/materials/rough.material"
 name: "zone_rough"
