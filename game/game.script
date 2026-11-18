@@ -195,13 +195,44 @@ end
 
 local function make_obstacles(self, map)
     self.obstacles = {}
+    if self.sel.obs == 0 then
+        return
+    end
     local S = self.S
     local n = #S
     local count = 10 + math.random(0, 8)
     local spacing = (n - 110) / count
+
+    -- Yakin engeller daima ayni tarafta durur; boylece yolun diger yarisi
+    -- bos kalir ve arac iki engel arasinda asla sikismaz.
+    local placed = {}
+    local function near_index(i, dist)
+        local best, bd = nil, dist + 1
+        for k = 1, #placed do
+            local d = math.abs(placed[k].i - i)
+            if d > n * 0.5 then
+                d = n - d
+            end
+            if d < bd then
+                bd = d
+                best = placed[k]
+            end
+        end
+        return best
+    end
+
     for k = 1, count do
-        local i = math.floor(60 + (k - 1) * spacing + math.random() * spacing * 0.7) % n + 1
-        local lat = (math.random() < 0.5 and 1 or -1) * (0.8 + math.random() * 3.2)
+        local i = math.floor(60 + (k - 1) * spacing + math.random() * spacing * 0.6) % n + 1
+        local side = 1
+        local prev = near_index(i, 18)
+        if prev then
+            side = prev.side
+        elseif math.random() < 0.5 then
+            side = -1
+        end
+        -- en fazla 3.3 birim yana: engelin dis kenari 4.6'yi gecmez, karsi
+        -- seritte her zaman en az ~6 birim gecis alani kalir.
+        local lat = side * (0.7 + math.random() * 2.6)
         local a = S[i]
         local b = S[wrapi(i + 1, n)]
         local dx, dz = b[1] - a[1], b[2] - a[2]
@@ -221,6 +252,7 @@ local function make_obstacles(self, map)
                 tile(self, x, 0.7, z, math.random() * 3, 1.7, 1.4, 1.7, { 0.55, 0.43, 0.39 })
             end
             self.obstacles[#self.obstacles + 1] = { x = x, z = z, r = r, i = i, lat = lat }
+            placed[#placed + 1] = { i = i, side = side }
         end
     end
 end
@@ -380,11 +412,23 @@ function self_menu_data(self)
     }
 end
 
+local function fresh_seed(self)
+    self.seed_n = (self.seed_n or 0) + 1
+    local t = os.time() % 1000000
+    local c = math.floor(os.clock() * 1000) % 1000
+    return (t * 1009 + c * 31 + self.seed_n * 7919) % 2147483647
+end
+
 local function start_race(self)
     clear_cars(self)
     clear_world(self)
     local map = config.MAPS[self.sel.m]
+    -- Sahne serpistirmesi kendi sabit tohumunu kullaniyor; oyun rastgeleligini
+    -- (engeller, zemin bolgeleri, bot araclari) ondan ayri tutuyoruz ki her
+    -- yarista dizilim farkli olsun.
+    local seed = fresh_seed(self)
     build_world(self, map)
+    math.randomseed(seed)
     make_obstacles(self, map)
     make_zones(self, map)
 

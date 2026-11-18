@@ -30,6 +30,18 @@ doku tekrarı (`uv_scale`) yol parçasının uzunluğuna göre ayarlanır, böyl
 desen yoğunluğu pist boyunca sabit kalır. Modeller:
 `models/zone_rough.model`, `models/zone_slip.model`.
 
+## Engeller
+
+Yarış başlarken engeller (varil, bariyer, kaya blokları) pistte rastgele
+yerlere dağıtılır; her yeni yarışta dizilim farklıdır.
+
+- Engeller yolun **tek bir şeridinde** toplanır, karşı şerit her zaman açık
+  kalır; hiçbir noktada yol tamamen kapanmaz ve araç engeller arasında
+  sıkışıp kalmaz.
+- İlk engeller start çizgisinden sonra, son bölümde ise bitişe yakın engel
+  çıkmaz.
+- Menüdeki **ENGELLER** ayarı KAPALI yapılırsa pistte hiç engel oluşmaz.
+
 ## Geliştirme
 
 Defold 1.14.1 ile açılır (`game.project`).
