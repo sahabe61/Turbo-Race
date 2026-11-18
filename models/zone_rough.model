@@ -1,3 +1,4 @@
 mesh: "/builtins/assets/gltf/cube.gltf"
-material: "/materials/rough.material"
+material: "/materials/zone.material"
+textures: "/textures/rough.png"
 name: "zone_rough"
