@@ -15,6 +15,21 @@ duraklatma, sonuç ekranı).
 - **Klavye (isteğe bağlı):** 1. oyuncu W/S/A/D + SHIFT/SPACE + P/ESC + R + M,
   2. oyuncu ok tuşları + ENTER/RSHIFT
 
+## Yol kaplamaları
+
+Yol üzerinde iki tehlike bölgesi rastgele yerlerde oluşur ve artık her biri
+kendi dokusuyla çizilir:
+
+- **Bozuk yol (rough):** açık gri, çatlaklı/beton görünümlü doku (`textures/rough.png`),
+  araç burada zıplar ve savrulur.
+- **Kaygan zemin (oil):** koyu mavi, buz/yağ görünümlü doku (`textures/ice.png`),
+  araç burada tutunamaz.
+
+Dokular `materials/zone.material` + `zone.vp` / `zone.fp` shader'ı ile çizilir;
+doku tekrarı (`uv_scale`) yol parçasının uzunluğuna göre ayarlanır, böylece
+desen yoğunluğu pist boyunca sabit kalır. Modeller:
+`models/zone_rough.model`, `models/zone_slip.model`.
+
 ## Geliştirme
 
 Defold 1.14.1 ile açılır (`game.project`).
