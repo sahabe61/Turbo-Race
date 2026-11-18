@@ -229,8 +229,8 @@ local function make_zones(self, map)
     self.zones = {}
     local S = self.S
     local n = #S
-    local function place(len, tint, kind, fac)
-        local i0 = 120 + math.random(n - 260)
+    local function place(len, tint, kind, fac, at)
+        local i0 = at or (120 + math.random(n - 260))
         for k = i0, i0 + len do
             local a = S[wrapi(k, n)]
             local b = S[wrapi(k + 1, n)]
