@@ -229,7 +229,7 @@ local function make_zones(self, map)
     self.zones = {}
     local S = self.S
     local n = #S
-    local function place(len, color, kind)
+    local function place(len, tint, kind, fac)
         local i0 = 120 + math.random(n - 260)
         for k = i0, i0 + len do
             local a = S[wrapi(k, n)]
@@ -237,7 +237,17 @@ local function make_zones(self, map)
             local dx, dz = b[1] - a[1], b[2] - a[2]
             local l = math.sqrt(dx * dx + dz * dz)
             if l > 0.01 then
-                tile(self, a[1], 0.19, a[2], math.atan2(dx, dz), TW - 3, 0.05, l + 1.0, color)
+                local yaw = math.atan2(dx, dz)
+                local w = TW - 3
+                local y = 0.325
+                local id = factory.create(fac, vmath.vector3(a[1], y, a[2]), vmath.quat_rotation_y(yaw), nil, vmath.vector3(w, 0.05, l + 1.0))
+                if id then
+                    local url = msg.url(nil, id, "model")
+                    go.set(url, "tint", vmath.vector4(tint[1], tint[2], tint[3], 1))
+                    -- texture repeat keeps the pattern density constant along the track
+                    go.set(url, "uv_scale", vmath.vector4(w / 5.5, (l + 1.0) / 5.5, 0, 0))
+                    self.world[#self.world + 1] = id
+                end
             end
         end
         if kind == "oil" then
@@ -246,10 +256,10 @@ local function make_zones(self, map)
             self.zones[#self.zones + 1] = { i0 = i0, i1 = i0 + len, a = -8, b = 8, k = "rough" }
         end
     end
-    place(9, { 0.10, 0.09, 0.14 }, "oil")
-    place(9, { 0.10, 0.09, 0.14 }, "oil")
-    place(14, { 0.28, 0.22, 0.18 }, "rough")
-    place(14, { 0.28, 0.22, 0.18 }, "rough")
+    place(9, { 0.95, 1.00, 1.06 }, "oil", "#slipfactory")
+    place(9, { 0.95, 1.00, 1.06 }, "oil", "#slipfactory")
+    place(14, { 1.00, 0.97, 0.93 }, "rough", "#roughfactory")
+    place(14, { 1.00, 0.97, 0.93 }, "rough", "#roughfactory")
 end
 
 -------------------------------------------------------------------------------
