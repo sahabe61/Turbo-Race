@@ -2,13 +2,13 @@
 local M = {}
 
 M.CARS = {
-    { n = "Şahin",   d = "En yüksek maksimum hız",          col = { 0.231, 0.510, 0.965 }, max = 60, acc = 22, hnd = 1.30, off = 0.40, rf = 0.50, oil = 1.00 },
+    { n = "Şahin",   d = "En yüksek hız",                   col = { 0.231, 0.510, 0.965 }, max = 60, acc = 22, hnd = 1.30, off = 0.40, rf = 0.50, oil = 1.00 },
     { n = "Yıldırım", d = "Çok hızlı kalkış",               col = { 0.937, 0.267, 0.267 }, max = 52, acc = 40, hnd = 1.50, off = 0.50, rf = 0.55, oil = 0.80 },
-    { n = "Drift",   d = "Keskin virajlar, yağda kontrollü", col = { 0.133, 0.773, 0.369 }, max = 50, acc = 30, hnd = 2.10, off = 0.50, rf = 0.60, oil = 0.45 },
-    { n = "Tank",    d = "Çimde ve bozuk yolda güçlü",      col = { 0.961, 0.620, 0.043 }, max = 46, acc = 26, hnd = 1.50, off = 0.90, rf = 0.85, oil = 0.70 },
+    { n = "Drift",   d = "Keskin virajlar",                 col = { 0.133, 0.773, 0.369 }, max = 50, acc = 30, hnd = 2.10, off = 0.50, rf = 0.60, oil = 0.45 },
+    { n = "Tank",    d = "Bozuk yolda güçlü",               col = { 0.961, 0.620, 0.043 }, max = 46, acc = 26, hnd = 1.50, off = 0.90, rf = 0.85, oil = 0.70 },
     { n = "Roket",   d = "Aşırı hız, zor viraj",            col = { 0.024, 0.714, 0.831 }, max = 64, acc = 20, hnd = 1.10, off = 0.30, rf = 0.45, oil = 1.00 },
     { n = "Dengeli", d = "Her şeyde orta",                  col = { 0.545, 0.361, 0.965 }, max = 54, acc = 30, hnd = 1.70, off = 0.60, rf = 0.65, oil = 0.65 },
-    { n = "Cip",     d = "Arazi ve bozuk yolda iyi",        col = { 0.518, 0.800, 0.086 }, max = 48, acc = 28, hnd = 1.60, off = 1.00, rf = 0.95, oil = 0.55 },
+    { n = "Cip",     d = "Arazi için iyi",                  col = { 0.518, 0.800, 0.086 }, max = 48, acc = 28, hnd = 1.60, off = 1.00, rf = 0.95, oil = 0.55 },
     { n = "Kupa",    d = "Hızlı ve çevik",                  col = { 0.957, 0.247, 0.369 }, max = 57, acc = 32, hnd = 1.85, off = 0.45, rf = 0.50, oil = 0.75 },
 }
 

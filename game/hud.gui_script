@@ -9,8 +9,8 @@ local C_DARK = { 0.08, 0.09, 0.13, 0.92 }
 local C_CARD = { 0.11, 0.14, 0.20, 0.95 }
 local C_CARD_ON = { 0.15, 0.20, 0.30, 1.00 }
 local C_WHITE = { 1, 1, 1 }
-local C_GRAY = { 0.62, 0.70, 0.82 }
-local C_DIM = { 0.35, 0.40, 0.50 }
+local C_GRAY = { 0.76, 0.82, 0.92 }
+local C_DIM = { 0.60, 0.66, 0.78 }
 
 local function hud_post(message, data)
     msg.post("/game#script", message, data or {})
@@ -37,6 +37,9 @@ local function box(self, x, y, w, h, col, pivot)
 end
 
 local function txt(self, x, y, s, size, col, pivot)
+    -- okunabilirlik: taban boyut + tum yazilar icin ortak buyutme carpani
+    local TEXT_GAIN = 1.25
+    size = math.max(size or 0.5, 0.5) * TEXT_GAIN
     local n = gui.new_text_node(vmath.vector3(x * self.sx, y * self.sy, 0), tostring(s))
     gui.set_font(n, "ui")
     gui.set_color(n, vmath.vector4(col[1], col[2], col[3], col[4] or 1))
@@ -155,7 +158,7 @@ local function build_menu(self)
 
     -- header
     txt(self, 40, 650, "TURBO RACE 3D", 1.65, C_ORANGE, gui.PIVOT_W)
-    txt(self, 42, 608, "8 ARAÇ  ·  6 HARİTA  ·  NİTRO  ·  BÖLÜNMÜŞ EKRAN", 0.36, C_GRAY, gui.PIVOT_W)
+    txt(self, 42, 608, "8 ARAÇ  ·  6 HARİTA  ·  NİTRO  ·  BÖLÜNMÜŞ EKRAN", 0.44, C_GRAY, gui.PIVOT_W)
     box(self, 40, 586, 596, 2, { 1, 1, 1, 0.08 }, gui.PIVOT_W)
 
     -- touch exit (no keyboard needed)
@@ -174,18 +177,18 @@ local function build_menu(self)
     -- on/off setting row
     local function setting(y, label, on, act)
         img(self, 340, y, 596, 44, "btn", { 0.07, 0.10, 0.15, 0.95 })
-        txt(self, 58, y, label, 0.40, C_WHITE, gui.PIVOT_W)
-        txt(self, 620, y, on and "AÇIK" or "KAPALI", 0.36, on and { 0.42, 0.92, 0.55 } or { 0.52, 0.58, 0.68 }, gui.PIVOT_E)
+        txt(self, 58, y, label, 0.46, C_WHITE, gui.PIVOT_W)
+        txt(self, 620, y, on and "AÇIK" or "KAPALI", 0.42, on and { 0.42, 0.92, 0.55 } or { 0.60, 0.66, 0.78 }, gui.PIVOT_E)
         self.btns[#self.btns + 1] = { x = 340, y = y, w = 596, h = 44, act = act }
     end
 
     -- player count
-    txt(self, 40, 556, "OYUNCU SAYISI", 0.34, C_GRAY, gui.PIVOT_W)
+    txt(self, 40, 556, "OYUNCU SAYISI", 0.46, C_GRAY, gui.PIVOT_W)
     seg(114, 512, 148, 44, "TEK KİŞİ", sel.p == 1, { "p", 1 })
     seg(272, 512, 148, 44, "İKİ KİŞİ", sel.p == 2, { "p", 2 })
 
     -- maps
-    txt(self, 40, 478, "HARİTA", 0.34, C_GRAY, gui.PIVOT_W)
+    txt(self, 40, 478, "HARİTA", 0.46, C_GRAY, gui.PIVOT_W)
     for i = 1, #config.MAPS do
         local m = config.MAPS[i]
         local col = (i - 1) % 3
@@ -198,25 +201,25 @@ local function build_menu(self)
         end
         img(self, x, y, 196, 76, "card", { 0.06, 0.09, 0.15, 0.97 })
         img(self, x - 86, y, 10, 56, "pill", m.gr)
-        txt(self, x - 66, y + 12, m.name, 0.42, on and C_ORANGE or C_WHITE, gui.PIVOT_W)
+        txt(self, x - 66, y + 12, m.name, 0.50, on and C_ORANGE or C_WHITE, gui.PIVOT_W)
         local k = i .. "_" .. sel.laps .. "_" .. sel.obs
-        txt(self, x - 66, y - 15, "REKOR " .. fmt_time(self.best[k]), 0.29, C_GRAY, gui.PIVOT_W)
+        txt(self, x - 66, y - 15, "REKOR " .. fmt_time(self.best[k]), 0.42, C_GRAY, gui.PIVOT_W)
         self.btns[#self.btns + 1] = { x = x, y = y, w = 196, h = 76, act = { "m", i } }
     end
 
     -- laps + bot difficulty
-    txt(self, 40, 280, "TUR SAYISI", 0.34, C_GRAY, gui.PIVOT_W)
+    txt(self, 40, 280, "TUR SAYISI", 0.46, C_GRAY, gui.PIVOT_W)
     local laps = { 1, 3, 5 }
     for i = 1, 3 do
         seg(90 + (i - 1) * 110, 242, 100, 42, laps[i] .. " TUR", sel.laps == laps[i], { "laps", laps[i] })
     end
     if sel.p == 1 then
-        txt(self, 392, 280, "BOT ZORLUĞU", 0.34, C_GRAY, gui.PIVOT_W)
+        txt(self, 392, 280, "BOT ZORLUĞU", 0.46, C_GRAY, gui.PIVOT_W)
         for i = 1, 3 do
             seg(431 + (i - 1) * 82, 242, 78, 42, config.BDNAMES[i], sel.bd == i, { "bd", i })
         end
     else
-        txt(self, 392, 254, "2 OYUNCU  ·  BÖLÜNMÜŞ EKRAN", 0.34, C_DIM, gui.PIVOT_W)
+        txt(self, 392, 254, "2 OYUNCU  ·  BÖLÜNMÜŞ EKRAN", 0.42, C_DIM, gui.PIVOT_W)
     end
 
     -- settings
@@ -224,7 +227,7 @@ local function build_menu(self)
     setting(134, "SES EFEKTLERİ", sel.sfx == 1, { "sfx" })
     setting(82, "MOTOR SESİ", sel.eng == 1, { "eng" })
 
-    txt(self, 40, 34, "DOKUNMATİK KONTROL   ·   DURAKLAT: ÜST ORTA DÜĞME   ·   NİTRO: ALT ORTA", 0.30, { 0.50, 0.56, 0.66 }, gui.PIVOT_W)
+    txt(self, 40, 34, "DOKUNMATİK KONTROL   ·   DURAKLAT: ÜST ORTA DÜĞME   ·   NİTRO: ALT ORTA", 0.42, C_GRAY, gui.PIVOT_W)
 
     ---------------------------------------------------------------------------
     -- right side: live map preview + start buttons
@@ -234,27 +237,29 @@ local function build_menu(self)
     -- live preview badge (top right)
     img(self, 1248, 700, 208, 30, "pill", { 0.02, 0.03, 0.06, 0.62 }, gui.PIVOT_E)
     img(self, 1062, 700, 9, 9, "circle", { 0.42, 0.92, 0.55 })
-    txt(self, 1078, 700, "CANLI HARİTA ÖNİZLEME", 0.32, { 0.84, 0.88, 0.94 }, gui.PIVOT_W)
+    txt(self, 1078, 700, "CANLI ÖNİZLEME", 0.42, { 0.90, 0.93, 0.97 }, gui.PIVOT_W)
 
     -- map name + record, as two compact capsules over the live map
-    img(self, 720, 342, 132, 38, "card", { 0.02, 0.03, 0.06, 0.82 }, gui.PIVOT_W)
-    txt(self, 738, 342, map.name .. "  ·  " .. sel.laps .. " TUR", 0.42, C_WHITE, gui.PIVOT_W)
-    img(self, 1232, 342, 118, 38, "card", { 0.02, 0.03, 0.06, 0.82 }, gui.PIVOT_E)
-    txt(self, 1214, 342, "REKOR " .. fmt_time(self.best[sel.m .. "_" .. sel.laps .. "_" .. sel.obs]), 0.30, C_GRAY, gui.PIVOT_E)
+    img(self, 720, 342, 250, 44, "card", { 0.02, 0.03, 0.06, 0.88 }, gui.PIVOT_W)
+    txt(self, 738, 342, map.name .. "  ·  " .. sel.laps .. " TUR", 0.46, C_WHITE, gui.PIVOT_W)
+    img(self, 1232, 342, 196, 44, "card", { 0.02, 0.03, 0.06, 0.88 }, gui.PIVOT_E)
+    txt(self, 1214, 342, "REKOR " .. fmt_time(self.best[sel.m .. "_" .. sel.laps .. "_" .. sel.obs]), 0.42, C_GRAY, gui.PIVOT_E)
 
-    -- selected cars
+    -- selected cars (dark capsule keeps the text readable over the bright preview)
     local c1 = config.CARS[sel.c[1]]
+    img(self, 700, 292, 236, 32, "card", { 0.02, 0.03, 0.06, 0.86 }, gui.PIVOT_W)
     img(self, 716, 292, 14, 14, "circle", c1.col)
-    txt(self, 734, 292, "1. OYUNCU  ·  " .. c1.n, 0.40, C_WHITE, gui.PIVOT_W)
+    txt(self, 734, 292, "1. OYUNCU  ·  " .. c1.n, 0.46, C_WHITE, gui.PIVOT_W)
     if sel.p == 2 then
         local c2 = config.CARS[sel.c[2]]
+        img(self, 700, 264, 236, 32, "card", { 0.02, 0.03, 0.06, 0.86 }, gui.PIVOT_W)
         img(self, 716, 264, 14, 14, "circle", c2.col)
-        txt(self, 734, 264, "2. OYUNCU  ·  " .. c2.n, 0.40, C_WHITE, gui.PIVOT_W)
+        txt(self, 734, 264, "2. OYUNCU  ·  " .. c2.n, 0.46, C_WHITE, gui.PIVOT_W)
     end
 
     -- buttons
     img(self, 976, 208, 420, 54, "btn", { 0.10, 0.14, 0.21, 0.96 })
-    txt(self, 976, 208, "ARAÇ SEÇ  >", 0.48, C_WHITE)
+    txt(self, 976, 208, "ARAÇ SEÇ  >", 0.54, C_WHITE)
     self.btns[#self.btns + 1] = { x = 976, y = 208, w = 420, h = 54, act = { "page", 2 } }
 
     img(self, 976, 112, 496, 168, "glow", { 0.95, 0.58, 0.12, 0.14 })
@@ -269,7 +274,7 @@ local function build_cars(self, player)
     local sel = self.sel
     box(self, 640, 360, VW, VH, { 0.02, 0.03, 0.06, 0.72 })
     txt(self, 40, 668, (player == 1 and "1. OYUNCU ARABASI" or "2. OYUNCU ARABASI"), 1.05, C_ORANGE, gui.PIVOT_W)
-    txt(self, 42, 628, "Araç ve renk seç  ·  " .. config.MAPS[sel.m].name, 0.40, C_GRAY, gui.PIVOT_W)
+    txt(self, 42, 628, "Araç ve renk seç  ·  " .. config.MAPS[sel.m].name, 0.46, C_GRAY, gui.PIVOT_W)
 
     for i = 1, #config.CARS do
         local c = config.CARS[i]
@@ -284,7 +289,7 @@ local function build_cars(self, player)
         img(self, x, y, 290, 120, "card", { 0.06, 0.09, 0.15, 0.97 })
         img(self, x - 136, y, 10, 94, "pill", c.col)
         txt(self, x - 112, y + 38, c.n, 0.70, on and C_ORANGE or C_WHITE, gui.PIVOT_W)
-        txt(self, x - 112, y + 13, c.d, 0.32, C_GRAY, gui.PIVOT_W)
+        txt(self, x - 112, y + 13, c.d, 0.42, C_GRAY, gui.PIVOT_W)
         -- stat bars
         local stats = {
             { c.max / 66, "HIZ" },
@@ -295,13 +300,13 @@ local function build_cars(self, player)
             local bx = x - 112 + (k - 1) * 86
             img(self, bx, y - 26, 78, 8, "pill", { 0.03, 0.05, 0.08, 1 }, gui.PIVOT_W)
             img(self, bx, y - 26, 78 * math.min(1, stats[k][1]), 8, "pill", C_ORANGE, gui.PIVOT_W)
-            txt(self, bx, y - 44, stats[k][2], 0.30, C_GRAY, gui.PIVOT_W)
+            txt(self, bx, y - 44, stats[k][2], 0.42, C_GRAY, gui.PIVOT_W)
         end
         self.btns[#self.btns + 1] = { x = x, y = y, w = 290, h = 120, act = { "car", player, i } }
     end
 
     -- colors
-    txt(self, 60, 200, "RENK", 0.40, C_GRAY, gui.PIVOT_W)
+    txt(self, 60, 200, "RENK", 0.46, C_GRAY, gui.PIVOT_W)
     for i = 0, #config.PAL do
         local x = 150 + i * 52
         local col = (i == 0) and config.CARS[sel.c[player]].col or config.PAL[i]
@@ -317,7 +322,7 @@ local function build_cars(self, player)
 
     -- bottom bar
     img(self, 125, 80, 170, 56, "btn", { 0.09, 0.12, 0.18, 0.96 })
-    txt(self, 125, 80, "<  GERİ", 0.44, C_WHITE)
+    txt(self, 125, 80, "<  GERİ", 0.50, C_WHITE)
     self.btns[#self.btns + 1] = { x = 125, y = 80, w = 170, h = 56, act = { "page", 1 } }
 
     local switch = (player == 1) and "2. OYUNCU  >" or "<  1. OYUNCU"
@@ -370,9 +375,9 @@ local function build_hud(self)
         local two = p == 2
         local panel = {}
         panel.x0 = x0
-        box(self, x0 + 10, VH - 38, 310, 62, { 0.02, 0.03, 0.05, 0.45 }, gui.PIVOT_W)
-        panel.info = txt(self, x0 + 16, VH - 26, "OYUNCU " .. k, 0.5, C_WHITE, gui.PIVOT_W)
-        panel.lap = txt(self, x0 + 16, VH - 54, "TUR 1/3 · 1/8", 0.44, C_GRAY, gui.PIVOT_W)
+        box(self, x0 + 10, VH - 38, 330, 66, { 0.02, 0.03, 0.05, 0.55 }, gui.PIVOT_W)
+        panel.info = txt(self, x0 + 18, VH - 26, "OYUNCU " .. k, 0.56, C_WHITE, gui.PIVOT_W)
+        panel.lap = txt(self, x0 + 18, VH - 54, "TUR 1/3 · 1/8", 0.52, C_GRAY, gui.PIVOT_W)
 
         -- minimap
         local ms = 150
@@ -399,7 +404,7 @@ local function build_hud(self)
 
         -- speedo
         panel.speed = txt(self, x0 + self.halfw / 2, 136, "0", two and 1.2 or 1.5, C_WHITE)
-        panel.unit = txt(self, x0 + self.halfw / 2, 108, "KM/H", 0.4, C_GRAY)
+        panel.unit = txt(self, x0 + self.halfw / 2, 108, "KM/H", 0.46, C_GRAY)
         local ngw = two and 132 or 220
         box(self, x0 + self.halfw / 2, 88, ngw, 16, { 0, 0, 0, 0.55 })
         panel.nitrow = two and 128 or 216
@@ -436,7 +441,7 @@ local function build_hud(self)
             local base = img(self, x0 + x, py, pw, ph, "rrect", { 0.03, 0.05, 0.08, 0.62 })
             local hi = box(self, x0 + x, py + ph / 2 - 10, pw - 28, 2, { 1, 1, 1, 0.10 })
             local bar = img(self, x0 + x, py - ph / 2 + 12, pw - 44, 5, "pill", { acc[1], acc[2], acc[3], 0.90 })
-            local lab = txt(self, x0 + x, py + 5, label, two and 0.52 or 0.62, { 1, 1, 1, 0.94 })
+            local lab = txt(self, x0 + x, py + 5, label, two and 0.58 or 0.68, { 1, 1, 1, 0.96 })
             reg(x, py, pw, ph, key, { base = base, hi = hi, bar = bar, lab = lab, glow = glow, acc = acc })
         end
 
@@ -465,7 +470,7 @@ local function build_hud(self)
         local nbar = img(self, x0 + nx, ny - nh / 2 + 8, two and 100 or 132, 5, "pill", { nacc[1], nacc[2], nacc[3], 0.90 })
         local nbs = two and 24 or 28
         local nbolt = img(self, x0 + nx - nw / 2 + (two and 24 or 36), ny + 2, nbs, nbs, "bolt", { 0.70, 0.90, 1.00, 0.92 })
-        local nlab = txt(self, x0 + nx + (two and 14 or 16), ny + (two and 4 or 9), "NITRO", two and 0.44 or 0.50, { 1, 1, 1, 0.94 })
+        local nlab = txt(self, x0 + nx + (two and 14 or 16), ny + (two and 4 or 9), "NITRO", two and 0.50 or 0.56, { 1, 1, 1, 0.96 })
         reg(nx, ny, nw, nh, "p" .. k .. "_nitro", { base = nbase, bar = nbar, icon = nbolt, lab = nlab, glow = nglow, acc = nacc })
 
         -- touch pause button (between the info panel and the minimap)
@@ -557,7 +562,7 @@ local function build_results(self, msg)
         if r.fin then
             txt(self, VW / 2 + 342, y, r.time .. " sn", 0.52, C_GRAY, gui.PIVOT_E)
         else
-            txt(self, VW / 2 + 342, y, "YARIŞI BIRAKTI", 0.46, C_DIM, gui.PIVOT_E)
+            txt(self, VW / 2 + 342, y, "YARIŞI BIRAKTI", 0.50, C_DIM, gui.PIVOT_E)
         end
     end
     img(self, VW / 2 - 158, 132, 300, 76, "btn", C_ORANGE)
@@ -575,7 +580,7 @@ local function build_pause(self)
     box(self, VW / 2, VH / 2, VW, VH, { 0, 0, 0, 0.70 })
     img(self, VW / 2, VH / 2, 700, 440, "card", { 0.06, 0.08, 0.13, 0.98 })
     txt(self, VW / 2, 520, "DURAKLATILDI", 0.95, C_ORANGE)
-    txt(self, VW / 2, 484, "Dokunarak devam edebilirsin", 0.42, C_GRAY)
+    txt(self, VW / 2, 484, "Dokunarak devam edebilirsin", 0.48, C_GRAY)
 
     img(self, VW / 2 - 158, 414, 292, 70, "btn", C_ORANGE)
     txt(self, VW / 2 - 158, 414, "DEVAM ET", 0.62, { 0.09, 0.06, 0.02 })
@@ -591,8 +596,8 @@ local function build_pause(self)
 
     local function row(y, label, on, act)
         img(self, VW / 2, y, 608, 48, "btn", { 0.07, 0.10, 0.15, 0.96 })
-        txt(self, VW / 2 - 286, y, label, 0.4, C_WHITE, gui.PIVOT_W)
-        txt(self, VW / 2 + 286, y, on and "AÇIK" or "KAPALI", 0.36, on and { 0.42, 0.92, 0.55 } or { 0.52, 0.58, 0.68 }, gui.PIVOT_E)
+        txt(self, VW / 2 - 286, y, label, 0.46, C_WHITE, gui.PIVOT_W)
+        txt(self, VW / 2 + 286, y, on and "AÇIK" or "KAPALI", 0.42, on and { 0.42, 0.92, 0.55 } or { 0.60, 0.66, 0.78 }, gui.PIVOT_E)
         self.btns[#self.btns + 1] = { x = VW / 2, y = y, w = 608, h = 48, act = act }
     end
     row(258, "MOTOR SESİ", self.sel.eng == 1, { "eng" })
