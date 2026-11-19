@@ -42,6 +42,17 @@ yerlere dağıtılır; her yeni yarışta dizilim farklıdır.
   çıkmaz.
 - Menüdeki **ENGELLER** ayarı KAPALI yapılırsa pistte hiç engel oluşmaz.
 
+## Okunabilirlik
+
+Arayüzün tamamı 1280x720 tasarım uzayında çizilir ve ekrana orantılı olarak
+gerilir. Yazıların küçük ekranlarda okunabilmesi için:
+
+- Her metin en az 0.5 taban boyutunda çizilir; üstüne tüm yazılara uygulanan
+  ortak 1.25 büyütme çarpanı eklenir (`hud.gui_script` içindeki `txt()`).
+- İkincil yazı renkleri (`C_GRAY`, `C_DIM`) koyu zeminde kontrast için
+  parlaklaştırıldı.
+- Araç açıklamaları kart genişliğine sığacak şekilde kısa tutulur.
+
 ## Geliştirme
 
 Defold 1.14.1 ile açılır (`game.project`).

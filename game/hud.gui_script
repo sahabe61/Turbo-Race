@@ -240,9 +240,9 @@ local function build_menu(self)
     txt(self, 1078, 700, "CANLI ÖNİZLEME", 0.42, { 0.90, 0.93, 0.97 }, gui.PIVOT_W)
 
     -- map name + record, as two compact capsules over the live map
-    img(self, 720, 342, 250, 44, "card", { 0.02, 0.03, 0.06, 0.88 }, gui.PIVOT_W)
+    img(self, 720, 342, 168, 44, "card", { 0.02, 0.03, 0.06, 0.88 }, gui.PIVOT_W)
     txt(self, 738, 342, map.name .. "  ·  " .. sel.laps .. " TUR", 0.46, C_WHITE, gui.PIVOT_W)
-    img(self, 1232, 342, 196, 44, "card", { 0.02, 0.03, 0.06, 0.88 }, gui.PIVOT_E)
+    img(self, 1232, 342, 152, 44, "card", { 0.02, 0.03, 0.06, 0.88 }, gui.PIVOT_E)
     txt(self, 1214, 342, "REKOR " .. fmt_time(self.best[sel.m .. "_" .. sel.laps .. "_" .. sel.obs]), 0.42, C_GRAY, gui.PIVOT_E)
 
     -- selected cars (dark capsule keeps the text readable over the bright preview)
