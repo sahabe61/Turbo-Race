@@ -248,6 +248,10 @@ local function build_cars(self, player)
     clear_ui(self)
     self.mode = "menu"
     local sel = self.sel
+    -- tek kişilik modda 2. oyuncunun araç ekranı hiç açılmaz
+    if sel.p == 1 then
+        player = 1
+    end
     box(self, 640, 360, VW, VH, { 0.02, 0.03, 0.06, 0.72 })
     txt(self, 40, 668, (player == 1 and "1. OYUNCU ARABASI" or "2. OYUNCU ARABASI"), 1.05, C_ORANGE, gui.PIVOT_W)
     txt(self, 42, 628, "Araç ve renk seç  ·  " .. config.MAPS[sel.m].name, 0.46, C_GRAY, gui.PIVOT_W)
@@ -301,10 +305,15 @@ local function build_cars(self, player)
     txt(self, 125, 80, "<  GERİ", 0.50, C_WHITE)
     self.btns[#self.btns + 1] = { x = 125, y = 80, w = 170, h = 56, act = { "page", 1 } }
 
-    local switch = (player == 1) and "2. OYUNCU  >" or "<  1. OYUNCU"
-    img(self, 420, 80, 300, 58, "btn", { 0.10, 0.14, 0.21, 0.96 })
-    txt(self, 420, 80, switch, 0.52, C_WHITE)
-    self.btns[#self.btns + 1] = { x = 420, y = 80, w = 300, h = 58, act = { "page", player == 1 and 3 or 2 } }
+    if sel.p == 2 then
+        local switch = (player == 1) and "2. OYUNCU  >" or "<  1. OYUNCU"
+        img(self, 420, 80, 300, 58, "btn", { 0.10, 0.14, 0.21, 0.96 })
+        txt(self, 420, 80, switch, 0.52, C_WHITE)
+        self.btns[#self.btns + 1] = { x = 420, y = 80, w = 300, h = 58, act = { "page", player == 1 and 3 or 2 } }
+    else
+        -- tek kişilik mod: 2. oyuncuya araç seçtirmeyi kapat
+        txt(self, 420, 80, "TEK OYUNCU", 0.44, C_DIM)
+    end
 
     img(self, 1040, 80, 440, 130, "glow", { 0.95, 0.58, 0.12, 0.12 })
     img(self, 1040, 80, 380, 72, "btn", C_ORANGE)
