@@ -48,6 +48,78 @@ local function tile(self, x, y, z, yaw, sx, sy, sz, col)
     return id
 end
 
+local function city_tile(self, x, y, z, yaw, w, h, d, col, seed)
+    local id = factory.create("#cityfactory", vmath.vector3(x, y, z),
+        vmath.quat_rotation_y(yaw or 0), nil, vmath.vector3(w, h, d))
+    if not id then
+        return nil
+    end
+    local u = msg.url(nil, id, "model")
+    go.set(u, "tint", vmath.vector4(col[1], col[2], col[3], 1))
+    go.set(u, "bsize", vmath.vector4(w, h, d, seed or 0.5))
+    self.world[#self.world + 1] = id
+    return id
+end
+
+-- Gece sehri binasi: podyum + kule + ust geri cekilme + cati detaylari.
+-- Pencereler sehir materialinda metre tabanli izgara olarak cizilir.
+local function city_building(self, x, z, seed)
+    local hf = 3.3
+    local floors = 4 + math.random(0, 15)
+    local w = 11 + math.random() * 13
+    local d = 11 + math.random() * 13
+    local h = floors * hf
+    local yaw = (math.random() - 0.5) * 0.5
+    local tone = 0.13 + math.random() * 0.13
+    local col
+    if math.random() < 0.62 then
+        col = { tone * 0.82, tone * 0.94, tone * 1.34 }
+    else
+        col = { tone * 1.22, tone * 1.00, tone * 0.86 }
+    end
+
+    -- zemin kat / podyum (biraz genis)
+    local ph = hf * (1 + math.random(0, 1))
+    city_tile(self, x, ph * 0.5, z, yaw, w * 1.06, ph, d * 1.06,
+        { col[1] * 1.25, col[2] * 1.22, col[3] * 1.20 }, seed)
+
+    -- ana kule
+    local bh = math.max(hf * 2, h - ph)
+    city_tile(self, x, ph + bh * 0.5, z, yaw, w, bh, d, col, seed)
+    local top = ph + bh
+
+    if h > 34 and math.random() < 0.68 then
+        -- ust geri cekilme: klasik kule silueti
+        local sw, sd = w * 0.62, d * 0.62
+        local sh = hf * math.random(2, 6)
+        city_tile(self, x, top + sh * 0.5, z, yaw, sw, sh, sd,
+            { col[1] * 1.06, col[2] * 1.06, col[3] * 1.08 }, seed + 0.31)
+        top = top + sh
+        city_tile(self, x, top + 0.45, z, yaw, sw * 0.94, 0.9, sd * 0.94,
+            { 0.05, 0.06, 0.085 }, seed)
+        top = top + 0.9
+    else
+        city_tile(self, x, top + 0.35, z, yaw, w * 1.03, 0.7, d * 1.03,
+            { 0.05, 0.06, 0.085 }, seed)
+        top = top + 0.7
+    end
+
+    -- cati detaylari
+    local r = math.random()
+    if r < 0.32 then
+        city_tile(self, x, top + 5.0, z, 0, 0.34, 10, 0.34, { 0.09, 0.10, 0.125 }, seed)
+        city_tile(self, x, top + 10.2, z, 0, 1.1, 0.45, 1.1, { 1.0, 0.30, 0.22 }, seed)
+    elseif r < 0.70 then
+        city_tile(self, x + w * 0.20, top + 1.2, z - d * 0.18, 0, 3.2, 2.4, 3.2,
+            { 0.11, 0.12, 0.145 }, seed)
+        city_tile(self, x - w * 0.22, top + 0.75, z + d * 0.14, 0.5, 2.2, 1.5, 2.2,
+            { 0.09, 0.10, 0.125 }, seed)
+    else
+        city_tile(self, x, top + 1.1, z, 0, w * 0.34, 2.2, d * 0.34,
+            { col[1] * 1.7, col[2] * 1.7, col[3] * 1.75 }, seed)
+    end
+end
+
 local function scatter(self, map)
     math.randomseed(7919)
     local S = self.S
@@ -57,7 +129,8 @@ local function scatter(self, map)
     local forest = map.name == "ORMAN" or map.name == "KAR"
     local desert = map.name == "ÇÖL" or map.name == "MARS"
     local sakura = map.name == "SAKURA"
-    local count = 80
+    local count = city and 62 or 80
+    local clear = TW / 2 + (city and 24 or 12)
     local placed = 0
     local tries = 0
     while placed < count and tries < count * 6 do
@@ -70,7 +143,7 @@ local function scatter(self, map)
         local ok = true
         for j = 1, n, 4 do
             local dx, dz = S[j][1] - x, S[j][2] - z
-            if dx * dx + dz * dz < (TW / 2 + 12) ^ 2 then
+            if dx * dx + dz * dz < clear * clear then
                 ok = false
                 break
             end
@@ -78,14 +151,7 @@ local function scatter(self, map)
         if ok then
             placed = placed + 1
             if city then
-                local h = 22 + math.random() * 80
-                local w = 12 + math.random() * 18
-                local d = 12 + math.random() * 18
-                tile(self, x, h / 2, z, 0, w, h, d, { 0.10, 0.12, 0.22 })
-                tile(self, x, h + 0.4, z, 0, w * 0.85, 0.8, d * 0.85, { 0.20, 0.25, 0.45 })
-                if math.random() < 0.5 then
-                    tile(self, x, h * 0.55, z + d / 2 + 0.2, 0, w * 0.7, 1.2, 0.4, { 1.0, 0.85, 0.35 })
-                end
+                city_building(self, x, z, math.random())
             elseif forest then
                 local s = 0.8 + math.random() * 0.9
                 tile(self, x, 2.0 * s, z, 0, 1.4 * s, 4.0 * s, 1.4 * s, { 0.36, 0.24, 0.16 })

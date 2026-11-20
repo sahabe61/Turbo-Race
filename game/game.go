@@ -7,6 +7,10 @@ components {
   component: "/game/tile.factory"
 }
 components {
+  id: "cityfactory"
+  component: "/game/city.factory"
+}
+components {
   id: "roughfactory"
   component: "/game/zone_rough.factory"
 }

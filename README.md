@@ -30,6 +30,23 @@ doku tekrarı (`uv_scale`) yol parçasının uzunluğuna göre ayarlanır, böyl
 desen yoğunluğu pist boyunca sabit kalır. Modeller:
 `models/zone_rough.model`, `models/zone_slip.model`.
 
+## Gece şehri binaları
+
+**GECE ŞEHRİ** haritasında binalar düz renkli kutular değil, gerçek bir şehir
+silueti gibi kurulur:
+
+- Her bina **podyum (zemin kat) + kule + üst geri çekilme (setback) + çatı
+  detayı** (anten, klima bloğu, su deposu, ışık kulesi) parçalarından oluşur.
+- Pencereler `materials/city.fp` shader'ında **dünya koordinatlarında metre
+  bazlı** bir ızgara olarak çizilir: 3.3 m kat yüksekliği, 2.8 m pencere aralığı,
+  pencere ortasında ince kayıt çıtası.
+- Pencerelerin bir kısmı sıcak (sarı) bir kısmı soğuk (mavi-beyaz) yanar;
+  zemin katlarda dükkan vitrinleri daha yoğun parlıyor.
+- Uzaktaki binalarda ızgara pikselden küçük kalacağı için pencere deseni
+  yumuşak, kat bazlı bir parlamaya geçer (titreme/moiré olmaz).
+- Model: `models/city.model` (+ `game/city.go`, `game/city.factory`), şehir
+  binaları `game.script` içindeki `city_building()` ile kurulur.
+
 ## Engeller
 
 Yarış başlarken engeller (varil, bariyer, kaya blokları) pistte rastgele
