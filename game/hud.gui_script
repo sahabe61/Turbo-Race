@@ -355,27 +355,38 @@ local function build_hud(self)
         panel.info = txt(self, x0 + 18, VH - 26, "OYUNCU " .. k, 0.56, C_WHITE, gui.PIVOT_W)
         panel.lap = txt(self, x0 + 18, VH - 54, "TUR 1/3 · 1/8", 0.52, C_GRAY, gui.PIVOT_W)
 
-        -- minimap
-        local ms = 150
+        -- minimap: rounded frame, dark asphalt band and a bright centre line
+        -- (node budget is limited: max 512 dynamic gui nodes, so the loop is
+        -- sampled sparsely and drawn with overlapping discs)
+        local ms = 176
         local mx = x0 + self.halfw - ms / 2 - 16
         local my = VH - ms / 2 - 16
-        box(self, mx, my, ms, ms, C_DARK)
+        img(self, mx, my, ms + 14, ms + 14, "rrect", { 0.02, 0.03, 0.06, 0.88 })
+        img(self, mx, my, ms, ms, "rrect", { 0.055, 0.072, 0.105, 1 })
         panel.mini = { x = mx, y = my, s = ms }
-        panel.dots = {}
+        panel.cardots = {}
         build_track(self)
         if self.track_pts then
             local td = self.track_pts
-            local scale = (ms * 0.86) / td.size
-            for i = 1, #td.pts, 1 do
+            local scale = (ms * 0.80) / td.size
+            for i = 1, #td.pts do
                 local pt = td.pts[i]
-                local dx = (pt.x - td.cx) * scale
-                local dz = (pt.z - td.cz) * scale
-                box(self, mx + dx, my + dz, 3.4, 3.4, { 0.92, 0.92, 0.92, 0.9 })
+                img(self, mx + (pt.x - td.cx) * scale, my + (pt.z - td.cz) * scale,
+                    11.0, 11.0, "circle", { 0.22, 0.27, 0.35, 1 })
             end
+            for i = 1, #td.pts do
+                local pt = td.pts[i]
+                img(self, mx + (pt.x - td.cx) * scale, my + (pt.z - td.cz) * scale,
+                    6.2, 6.2, "circle", { 0.91, 0.95, 1.00, 1 })
+            end
+            local p0 = td.pts[1]
+            img(self, mx + (p0.x - td.cx) * scale, my + (p0.z - td.cz) * scale,
+                8, 8, "circle", C_ORANGE)
         end
-        panel.cardots = {}
         for i = 1, 8 do
-            panel.cardots[i] = box(self, mx, my, 7, 7, { 1, 1, 1, 1 })
+            local ring = img(self, mx, my, 11.5, 11.5, "circle", { 0.02, 0.03, 0.05, 0.95 })
+            local dot = img(self, mx, my, 7.5, 7.5, "circle", { 1, 1, 1, 1 })
+            panel.cardots[i] = { ring = ring, dot = dot }
         end
 
         -- speedo
@@ -499,17 +510,19 @@ local function update_hud(self, msg)
         local td = self.track_pts
         for k = 1, #self.panels do
             local panel = self.panels[k]
-            local scale = (panel.mini.s * 0.86) / td.size
+            local scale = (panel.mini.s * 0.80) / td.size
             for i = 1, 8 do
                 local node = panel.cardots[i]
                 local c = cars[i]
                 if c then
-                    gui.set_position(node, vmath.vector3(
-                        (panel.mini.x + (c.x - td.cx) * scale) * self.sx,
-                        (panel.mini.y + (c.z - td.cz) * scale) * self.sy, 0))
-                    gui.set_color(node, vmath.vector4(c.col[1], c.col[2], c.col[3], 1))
+                    local px = (panel.mini.x + (c.x - td.cx) * scale) * self.sx
+                    local py = (panel.mini.y + (c.z - td.cz) * scale) * self.sy
+                    gui.set_position(node.ring, vmath.vector3(px, py, 0))
+                    gui.set_position(node.dot, vmath.vector3(px, py, 0))
+                    gui.set_color(node.dot, vmath.vector4(c.col[1], c.col[2], c.col[3], 1))
                 else
-                    gui.set_position(node, vmath.vector3(-200, -200, 0))
+                    gui.set_position(node.ring, vmath.vector3(-200, -200, 0))
+                    gui.set_position(node.dot, vmath.vector3(-200, -200, 0))
                 end
             end
         end
