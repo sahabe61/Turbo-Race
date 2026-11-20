@@ -52,6 +52,10 @@ gerilir. Yazıların küçük ekranlarda okunabilmesi için:
 - İkincil yazı renkleri (`C_GRAY`, `C_DIM`) koyu zeminde kontrast için
   parlaklaştırıldı.
 - Araç açıklamaları kart genişliğine sığacak şekilde kısa tutulur.
+- Minimap 176 px'lik yuvarlatılmış bir çerçevede çizilir: koyu asfalt bandı
+  üzerine parlak orta çizgi, turuncu start işareti ve araç noktalarına koyu
+  hale. Pist örnekleme adımı 6'dır, çünkü bir GUI sahnesinde en fazla 512
+  dinamik node olabilir (2 oyunculu modda iki minimap birlikte çizilir).
 
 ## Geliştirme
 
