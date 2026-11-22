@@ -47,6 +47,21 @@ silueti gibi kurulur:
 - Model: `models/city.model` (+ `game/city.go`, `game/city.factory`), şehir
   binaları `game.script` içindeki `city_building()` ile kurulur.
 
+## Çizim bütçesi (draw call sınırı)
+
+Gece şehrinde 62 bina (podyum + kule + setback + çatı detayları), yol parçaları,
+bariyerler ve araçlar birlikte kare başına ~1100 model çizimi üretir. Defold'un
+varsayılan `[graphics] max_draw_calls = 1024` sınırı aşıldığında motor fazlalık
+çizimleri sessizce atlar; bu durumda oyuncunun arabası, start çizgisi ve yakın
+nesneler görünmez olur. Bu yüzden `game.project` içinde:
+
+- `[graphics] max_draw_calls = 8192` — sınırın üstünde geniş pay bırakır.
+- `[model] max_count = 4096` ve `[collection] max_instances = 16384` — bina ve
+  araç parçalarının örnek sayısı için pay.
+
+Yeni bina/parça eklerken çizim sayısı artar; sınır `game.project` içindeki
+`[graphics]` bölümünden ( `[render]` değil) ayarlanır.
+
 ## Engeller
 
 Yarış başlarken engeller (varil, bariyer, kaya blokları) pistte rastgele

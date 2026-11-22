@@ -18,7 +18,10 @@ game_binding = /input/game.input_bindingc
 shared_state = 1
 
 [model]
-max_count = 2048
+max_count = 4096
 
 [collection]
-max_instances = 4096
+max_instances = 16384
+
+[graphics]
+max_draw_calls = 8192

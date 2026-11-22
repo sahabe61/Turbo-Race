@@ -57,11 +57,6 @@ local function city_tile(self, x, y, z, yaw, w, h, d, col, seed)
     local u = msg.url(nil, id, "model")
     go.set(u, "tint", vmath.vector4(col[1], col[2], col[3], 1))
     go.set(u, "bsize", vmath.vector4(w, h, d, seed or 0.5))
-    local fh = io.open(sys.get_save_file("turbo_yaris", "city.txt"), "a")
-    if fh then
-        fh:write(("%.1f %.2f %.1f %.1f %.1f %.1f\n"):format(x, y, z, w, h, d))
-        fh:close()
-    end
     self.world[#self.world + 1] = id
     return id
 end
@@ -430,7 +425,6 @@ local function spawn_car(self, ci, col, bot, slot)
         print("ERROR: car spawn failed")
         return nil
     end
-
     local car = {
         id = id, st = config.CARS[ci], ci = ci, col = col, bot = bot,
         h = h, vh = h, ch = h, v = 0, idx = pi, lap = 0, off = false, started = (pi < n * 0.5),
