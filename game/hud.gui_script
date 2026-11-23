@@ -1,5 +1,11 @@
+local druid = require("druid.druid")
+local touch_pad = require("game.ui.touch_pad")
 local config = require("game.config")
 local tracklib = require("game.track")
+
+-- do_action aşağıda tanımlanıyor; Druid buton geri çağrıları bu yerel
+-- değişkeni yakaladığı için önce burada bildirilmesi gerekiyor.
+local do_action
 
 local VW = 1280
 local VH = 720
@@ -58,28 +64,38 @@ local function img(self, x, y, w, h, name, col, pivot)
     return newnode(self, n)
 end
 
-local function button(self, x, y, w, h, label, col, act, tcol, size)
-    local n = box(self, x, y, w, h, col)
-    txt(self, x, y, label, size or 0.55, tcol or C_WHITE)
-    self.btns[#self.btns + 1] = { x = x, y = y, w = w, h = h, act = act, node = n }
+-- Druid butonu: dokunma alanı verilen düğümdür. Tıklama bir sonraki karede
+-- işlenir; böylece UI yeniden kurulurken Druid'in input döngüsü bozulmaz.
+local function ui_button(self, node, act)
+    local btn = self.druid:new_button(node, function()
+        self.pending = act
+    end)
+    btn:set_animations_disabled()
+    self.druid_comps[#self.druid_comps + 1] = btn
+    return btn
 end
 
 local function clear_ui(self)
+    -- Önce Druid bileşenleri kaldırılır (basılı pedler bırakılır), sonra
+    -- düğümler silinir. Druid'te düğümü silmeden bileşeni kaldırmak gerekir.
+    if self.druid_comps then
+        for i = #self.druid_comps, 1, -1 do
+            local c = self.druid_comps[i]
+            if c.force_release then
+                c:force_release()
+            end
+            self.druid:remove(c)
+        end
+        self.druid_comps = {}
+    end
     for i = 1, #self.nodes do
         if self.nodes[i] then
             gui.delete_node(self.nodes[i])
         end
     end
     self.nodes = {}
-    self.btns = {}
     self.panels = {}
     self.padui = {}
-    if self.touchmap then
-        for _, key in pairs(self.touchmap) do
-            hud_post("touch", { key = key, value = false })
-        end
-    end
-    self.touchmap = {}
 end
 
 -- highlight a touch pad while it is being pressed
@@ -162,24 +178,23 @@ local function build_menu(self)
     box(self, 40, 586, 596, 2, { 1, 1, 1, 0.08 }, gui.PIVOT_W)
 
     -- touch exit (no keyboard needed)
-    img(self, 614, 650, 112, 40, "btn", { 0.11, 0.15, 0.22, 0.96 })
+    ui_button(self, img(self, 614, 650, 112, 40, "btn", { 0.11, 0.15, 0.22, 0.96 }), { "quit" })
     txt(self, 614, 650, "ÇIKIŞ", 0.40, C_WHITE)
-    self.btns[#self.btns + 1] = { x = 614, y = 650, w = 112, h = 40, act = { "quit" } }
 
     -- segmented choice (player count, laps, bot difficulty)
     local function seg(x, y, w, h, label, on, act)
         img(self, x, y, w + 6, h + 6, "btn", { 0, 0, 0, 0.30 })
-        img(self, x, y, w, h, "btn", on and C_ORANGE or { 0.09, 0.12, 0.18, 0.98 })
+        local base = img(self, x, y, w, h, "btn", on and C_ORANGE or { 0.09, 0.12, 0.18, 0.98 })
         txt(self, x, y, label, 0.46, on and { 0.10, 0.07, 0.03 } or C_WHITE)
-        self.btns[#self.btns + 1] = { x = x, y = y, w = w, h = h, act = act }
+        ui_button(self, base, act)
     end
 
     -- on/off setting row
     local function setting(y, label, on, act)
-        img(self, 340, y, 596, 44, "btn", { 0.07, 0.10, 0.15, 0.95 })
+        local base = img(self, 340, y, 596, 44, "btn", { 0.07, 0.10, 0.15, 0.95 })
         txt(self, 58, y, label, 0.46, C_WHITE, gui.PIVOT_W)
         txt(self, 620, y, on and "AÇIK" or "KAPALI", 0.42, on and { 0.42, 0.92, 0.55 } or { 0.60, 0.66, 0.78 }, gui.PIVOT_E)
-        self.btns[#self.btns + 1] = { x = 340, y = y, w = 596, h = 44, act = act }
+        ui_button(self, base, act)
     end
 
     -- player count
@@ -199,12 +214,12 @@ local function build_menu(self)
         if on then
             img(self, x, y, 206, 86, "card", { 0.95, 0.58, 0.12, 0.92 })
         end
-        img(self, x, y, 196, 76, "card", { 0.06, 0.09, 0.15, 0.97 })
+        local card = img(self, x, y, 196, 76, "card", { 0.06, 0.09, 0.15, 0.97 })
         img(self, x - 86, y, 10, 56, "pill", m.gr)
         txt(self, x - 66, y + 12, m.name, 0.50, on and C_ORANGE or C_WHITE, gui.PIVOT_W)
         local k = i .. "_" .. sel.laps .. "_" .. sel.obs
         txt(self, x - 66, y - 15, "REKOR " .. fmt_time(self.best[k]), 0.42, C_GRAY, gui.PIVOT_W)
-        self.btns[#self.btns + 1] = { x = x, y = y, w = 196, h = 76, act = { "m", i } }
+        ui_button(self, card, { "m", i })
     end
 
     -- laps + bot difficulty
@@ -234,14 +249,12 @@ local function build_menu(self)
     ---------------------------------------------------------------------------
 
     -- buttons
-    img(self, 976, 208, 420, 54, "btn", { 0.10, 0.14, 0.21, 0.96 })
+    ui_button(self, img(self, 976, 208, 420, 54, "btn", { 0.10, 0.14, 0.21, 0.96 }), { "page", 2 })
     txt(self, 976, 208, "ARAÇ SEÇ  >", 0.54, C_WHITE)
-    self.btns[#self.btns + 1] = { x = 976, y = 208, w = 420, h = 54, act = { "page", 2 } }
 
     img(self, 976, 112, 496, 168, "glow", { 0.95, 0.58, 0.12, 0.14 })
-    img(self, 976, 112, 436, 88, "btn", C_ORANGE)
+    ui_button(self, img(self, 976, 112, 436, 88, "btn", C_ORANGE), { "start" })
     txt(self, 976, 112, "YARIŞA BAŞLA", 0.82, { 0.09, 0.06, 0.02 })
-    self.btns[#self.btns + 1] = { x = 976, y = 112, w = 436, h = 88, act = { "start" } }
 end
 
 local function build_cars(self, player)
@@ -266,7 +279,7 @@ local function build_cars(self, player)
         if on then
             img(self, x, y, 300, 130, "card", { 0.95, 0.58, 0.12, 0.92 })
         end
-        img(self, x, y, 290, 120, "card", { 0.06, 0.09, 0.15, 0.97 })
+        local card = img(self, x, y, 290, 120, "card", { 0.06, 0.09, 0.15, 0.97 })
         img(self, x - 136, y, 10, 94, "pill", c.col)
         txt(self, x - 112, y + 38, c.n, 0.70, on and C_ORANGE or C_WHITE, gui.PIVOT_W)
         txt(self, x - 112, y + 13, c.d, 0.42, C_GRAY, gui.PIVOT_W)
@@ -282,7 +295,7 @@ local function build_cars(self, player)
             img(self, bx, y - 26, 78 * math.min(1, stats[k][1]), 8, "pill", C_ORANGE, gui.PIVOT_W)
             txt(self, bx, y - 44, stats[k][2], 0.42, C_GRAY, gui.PIVOT_W)
         end
-        self.btns[#self.btns + 1] = { x = x, y = y, w = 290, h = 120, act = { "car", player, i } }
+        ui_button(self, card, { "car", player, i })
     end
 
     -- colors
@@ -291,34 +304,33 @@ local function build_cars(self, player)
         local x = 150 + i * 52
         local col = (i == 0) and config.CARS[sel.c[player]].col or config.PAL[i]
         local on = (i == 0 and sel.col[player] == nil) or (i > 0 and same(sel.col[player], config.PAL[i]))
+        local card
         if on then
-            img(self, x, 200, 48, 48, "card", { 1, 1, 1, 0.92 })
+            card = img(self, x, 200, 48, 48, "card", { 1, 1, 1, 0.92 })
         else
-            img(self, x, 200, 46, 46, "card", { 1, 1, 1, 0.14 })
+            card = img(self, x, 200, 46, 46, "card", { 1, 1, 1, 0.14 })
         end
         img(self, x, 200, 40, 40, "card", col)
-        self.btns[#self.btns + 1] = { x = x, y = 200, w = 44, h = 44, act = { "col", player, i } }
+        ui_button(self, card, { "col", player, i })
     end
 
     -- bottom bar
-    img(self, 125, 80, 170, 56, "btn", { 0.09, 0.12, 0.18, 0.96 })
+    ui_button(self, img(self, 125, 80, 170, 56, "btn", { 0.09, 0.12, 0.18, 0.96 }), { "page", 1 })
     txt(self, 125, 80, "<  GERİ", 0.50, C_WHITE)
-    self.btns[#self.btns + 1] = { x = 125, y = 80, w = 170, h = 56, act = { "page", 1 } }
 
     if sel.p == 2 then
         local switch = (player == 1) and "2. OYUNCU  >" or "<  1. OYUNCU"
-        img(self, 420, 80, 300, 58, "btn", { 0.10, 0.14, 0.21, 0.96 })
+        ui_button(self, img(self, 420, 80, 300, 58, "btn", { 0.10, 0.14, 0.21, 0.96 }),
+            { "page", player == 1 and 3 or 2 })
         txt(self, 420, 80, switch, 0.52, C_WHITE)
-        self.btns[#self.btns + 1] = { x = 420, y = 80, w = 300, h = 58, act = { "page", player == 1 and 3 or 2 } }
     else
         -- tek kişilik mod: 2. oyuncuya araç seçtirmeyi kapat
         txt(self, 420, 80, "TEK OYUNCU", 0.44, C_DIM)
     end
 
     img(self, 1040, 80, 440, 130, "glow", { 0.95, 0.58, 0.12, 0.12 })
-    img(self, 1040, 80, 380, 72, "btn", C_ORANGE)
+    ui_button(self, img(self, 1040, 80, 380, 72, "btn", C_ORANGE), { "start" })
     txt(self, 1040, 80, "YARIŞA BAŞLA", 0.66, { 0.09, 0.06, 0.02 })
-    self.btns[#self.btns + 1] = { x = 1040, y = 80, w = 380, h = 72, act = { "start" } }
 end
 
 -------------------------------------------------------------------------------
@@ -409,16 +421,27 @@ local function build_hud(self)
         panel.cd = txt(self, x0 + self.halfw / 2, 380, "", 2.4, C_ORANGE)
 
         -- touch pads (every half controls its own player)
-        panel.pads = {}
         self.padui = self.padui or {}
         local pd = two and 84 or 104          -- steering button size
         local pw = two and 96 or 116          -- pedal width
         local ph = two and 90 or 106          -- pedal height
         local py = 96
 
-        local function reg(x, y, w, h, key, ui)
-            panel.pads[#panel.pads + 1] = { x = x0 + x, y = y, w = w, h = h, key = key }
+        -- Her ped kendi Druid bileşenini alır; bileşen input'u tüketmediği
+        -- için iki oyuncu aynı anda kendi pedlerine basabilir.
+        local function reg(key, ui, node)
             self.padui[key] = ui
+            local pad = self.druid:new(touch_pad, node, {
+                press = function()
+                    set_pad_active(self, key, true)
+                    hud_post("touch", { key = key, value = true })
+                end,
+                release = function()
+                    set_pad_active(self, key, false)
+                    hud_post("touch", { key = key, value = false })
+                end,
+            })
+            self.druid_comps[#self.druid_comps + 1] = pad
         end
 
         -- round steering buttons
@@ -428,7 +451,7 @@ local function build_hud(self)
             local ring = img(self, x0 + x, py, pd - 8, pd - 8, "ring", { 1, 1, 1, 0.20 })
             local ch = two and 36 or 44
             local chev = img(self, x0 + x, py, ch, ch, name, { 1, 1, 1, 0.90 })
-            reg(x, py, pd, pd, key, { base = base, ring = ring, icon = chev, glow = glow, acc = acc, round = true })
+            reg(key, { base = base, ring = ring, icon = chev, glow = glow, acc = acc, round = true }, base)
         end
 
         -- rounded pedals (gas / brake)
@@ -438,7 +461,7 @@ local function build_hud(self)
             local hi = box(self, x0 + x, py + ph / 2 - 10, pw - 28, 2, { 1, 1, 1, 0.10 })
             local bar = img(self, x0 + x, py - ph / 2 + 12, pw - 44, 5, "pill", { acc[1], acc[2], acc[3], 0.90 })
             local lab = txt(self, x0 + x, py + 5, label, two and 0.58 or 0.68, { 1, 1, 1, 0.96 })
-            reg(x, py, pw, ph, key, { base = base, hi = hi, bar = bar, lab = lab, glow = glow, acc = acc })
+            reg(key, { base = base, hi = hi, bar = bar, lab = lab, glow = glow, acc = acc }, base)
         end
 
         local blue = { 0.55, 0.78, 1.00 }
@@ -467,17 +490,17 @@ local function build_hud(self)
         local nbs = two and 24 or 28
         local nbolt = img(self, x0 + nx - nw / 2 + (two and 24 or 36), ny + 2, nbs, nbs, "bolt", { 0.70, 0.90, 1.00, 0.92 })
         local nlab = txt(self, x0 + nx + (two and 14 or 16), ny + (two and 4 or 9), "NITRO", two and 0.50 or 0.56, { 1, 1, 1, 0.96 })
-        reg(nx, ny, nw, nh, "p" .. k .. "_nitro", { base = nbase, bar = nbar, icon = nbolt, lab = nlab, glow = nglow, acc = nacc })
+        reg("p" .. k .. "_nitro", { base = nbase, bar = nbar, icon = nbolt, lab = nlab, glow = nglow, acc = nacc }, nbase)
 
         -- touch pause button (between the info panel and the minimap)
         local pax = x0 + (two and 362 or self.halfw / 2)
         local pay = VH - 30
-        img(self, pax, pay, 54, 54, "glow", { 1, 1, 1, 0.05 })
+        local pglow = img(self, pax, pay, 54, 54, "glow", { 1, 1, 1, 0.05 })
         img(self, pax, pay, 44, 44, "circle", { 0.03, 0.05, 0.08, 0.58 })
         img(self, pax, pay, 36, 36, "ring", { 1, 1, 1, 0.18 })
         img(self, pax - 6, pay, 5, 17, "pill", { 1, 1, 1, 0.88 })
         img(self, pax + 6, pay, 5, 17, "pill", { 1, 1, 1, 0.88 })
-        self.btns[#self.btns + 1] = { x = pax, y = pay, w = 58, h = 58, act = { "pause_btn" } }
+        ui_button(self, pglow, { "pause_btn" })
 
         self.panels[k] = panel
     end
@@ -563,13 +586,11 @@ local function build_results(self, msg)
             txt(self, VW / 2 + 342, y, "YARIŞI BIRAKTI", 0.50, C_DIM, gui.PIVOT_E)
         end
     end
-    img(self, VW / 2 - 158, 132, 300, 76, "btn", C_ORANGE)
+    ui_button(self, img(self, VW / 2 - 158, 132, 300, 76, "btn", C_ORANGE), { "restart" })
     txt(self, VW / 2 - 158, 132, "TEKRAR YARIŞ", 0.58, { 0.09, 0.06, 0.02 })
-    self.btns[#self.btns + 1] = { x = VW / 2 - 158, y = 132, w = 300, h = 76, act = { "restart" } }
 
-    img(self, VW / 2 + 158, 132, 300, 76, "btn", { 0.11, 0.15, 0.22, 0.98 })
+    ui_button(self, img(self, VW / 2 + 158, 132, 300, 76, "btn", { 0.11, 0.15, 0.22, 0.98 }), { "menu" })
     txt(self, VW / 2 + 158, 132, "ANA MENÜ", 0.58, C_WHITE)
-    self.btns[#self.btns + 1] = { x = VW / 2 + 158, y = 132, w = 300, h = 76, act = { "menu" } }
 end
 
 local function build_pause(self)
@@ -580,23 +601,20 @@ local function build_pause(self)
     txt(self, VW / 2, 520, "DURAKLATILDI", 0.95, C_ORANGE)
     txt(self, VW / 2, 484, "Dokunarak devam edebilirsin", 0.48, C_GRAY)
 
-    img(self, VW / 2 - 158, 414, 292, 70, "btn", C_ORANGE)
+    ui_button(self, img(self, VW / 2 - 158, 414, 292, 70, "btn", C_ORANGE), { "resume" })
     txt(self, VW / 2 - 158, 414, "DEVAM ET", 0.62, { 0.09, 0.06, 0.02 })
-    self.btns[#self.btns + 1] = { x = VW / 2 - 158, y = 414, w = 292, h = 70, act = { "resume" } }
 
-    img(self, VW / 2 + 158, 414, 292, 70, "btn", { 0.11, 0.15, 0.22, 0.98 })
+    ui_button(self, img(self, VW / 2 + 158, 414, 292, 70, "btn", { 0.11, 0.15, 0.22, 0.98 }), { "restart" })
     txt(self, VW / 2 + 158, 414, "YENİDEN BAŞLAT", 0.5, C_WHITE)
-    self.btns[#self.btns + 1] = { x = VW / 2 + 158, y = 414, w = 292, h = 70, act = { "restart" } }
 
-    img(self, VW / 2, 330, 608, 58, "btn", { 0.09, 0.12, 0.18, 0.98 })
+    ui_button(self, img(self, VW / 2, 330, 608, 58, "btn", { 0.09, 0.12, 0.18, 0.98 }), { "menu" })
     txt(self, VW / 2, 330, "ANA MENÜ", 0.5, C_WHITE)
-    self.btns[#self.btns + 1] = { x = VW / 2, y = 330, w = 608, h = 58, act = { "menu" } }
 
     local function row(y, label, on, act)
-        img(self, VW / 2, y, 608, 48, "btn", { 0.07, 0.10, 0.15, 0.96 })
+        local base = img(self, VW / 2, y, 608, 48, "btn", { 0.07, 0.10, 0.15, 0.96 })
         txt(self, VW / 2 - 286, y, label, 0.46, C_WHITE, gui.PIVOT_W)
         txt(self, VW / 2 + 286, y, on and "AÇIK" or "KAPALI", 0.42, on and { 0.42, 0.92, 0.55 } or { 0.60, 0.66, 0.78 }, gui.PIVOT_E)
-        self.btns[#self.btns + 1] = { x = VW / 2, y = y, w = 608, h = 48, act = act }
+        ui_button(self, base, act)
     end
     row(258, "MOTOR SESİ", self.sel.eng == 1, { "eng" })
     row(198, "SES EFEKTLERİ", self.sel.sfx == 1, { "sfx" })
@@ -611,7 +629,7 @@ local function set_sel(self, field, value)
     hud_post("sel", { field = field, value = value })
 end
 
-local function do_action(self, act)
+do_action = function(self, act)
     if not act then
         return
     end
@@ -683,73 +701,51 @@ local function do_action(self, act)
 end
 
 -------------------------------------------------------------------------------
--- input
+-- input / Druid bağlantısı
 -------------------------------------------------------------------------------
 
--- The engine reports pointer coordinates in project space (display.width x
--- display.height, y up). Convert them into our 1280x720 design space.
-local PW = 1024
-local PH = 576
-
-local function calc_in_offset()
-    local pw = sys.get_config_int("display.width")
-    local ph = sys.get_config_int("display.height")
-    if not pw or pw <= 0 then pw = 1024 end
-    if not ph or ph <= 0 then ph = 576 end
-    PW = pw
-    PH = ph
+local function now_s()
+    if socket and socket.gettime then
+        return socket.gettime()
+    end
+    return os.clock()
 end
 
-local function to_design(x, y)
-    return x * (VW / PW), VH - (PH - y) * (VH / PH)
-end
-
-local function hit(self, sx, sy)
-    local vx, vy = to_design(sx, sy)
-    for i = 1, #self.btns do
-        local b = self.btns[i]
-        if math.abs(vx - b.x) <= b.w / 2 and math.abs(vy - b.y) <= b.h / 2 then
-            return b.act
-        end
+-- Druid buton tıklamaları bir sonraki karede işlenir: UI yeniden kurulurken
+-- Druid'in input döngüsü bozulmaz. Aynı eylem çok kısa sürede iki kez
+-- tetiklenirse (fare + dokunuş emülasyonu) yalnızca biri uygulanır.
+local function flush_action(self)
+    if not self.pending then
+        return
     end
-    return nil
-end
-
-local function hit_pad(self, sx, sy)
-    if self.mode ~= "race" or not self.panels then
-        return nil
+    local act = self.pending
+    self.pending = nil
+    local now = now_s()
+    local key = table.concat(act, ":")
+    if self.last_act == key and (now - (self.last_act_t or 0)) < 0.15 then
+        return
     end
-    local ww, wh = window.get_size()
-    if ww <= 0 or wh <= 0 then
-        return nil
-    end
-    local vx, vy = to_design(sx, sy)
-    for k = 1, #self.panels do
-        local pads = self.panels[k].pads or {}
-        for i = 1, #pads do
-            local b = pads[i]
-            if math.abs(vx - b.x) <= b.w / 2 and math.abs(vy - b.y) <= b.h / 2 then
-                return b.key
-            end
-        end
-    end
-    return nil
+    self.last_act = key
+    self.last_act_t = now
+    do_action(self, act)
 end
 
 function init(self)
+    self.druid = druid.new(self)
+    self.druid_comps = {}
     self.nodes = {}
-    self.btns = {}
     self.panels = {}
-    calc_in_offset()
+    self.pending = nil
     self.sel = { p = 1, m = 1, c = { 1, 2 }, laps = 3, col = { nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1 }
     self.best = {}
     self.mode = "loading"
     self.race = { p = 1 }
-    self.touchmap = {}
     refresh_layout(self)
     msg.post("#gui", "acquire_input_focus")
+end
 
-    local wsx, wsy = window.get_size()
+function final(self)
+    self.druid:final()
 end
 
 function on_message(self, message_id, message, sender)
@@ -788,86 +784,17 @@ function on_message(self, message_id, message, sender)
             update_hud(self, self.last_hud or {})
         end
     end
+
+    self.druid:on_message(message_id, message, sender)
 end
 
--- Menü/overlay butonları. Aynı dokunuş hem fare hem dokunmatik yoluyla
--- gelebildiği için (bazı platformlar dokunuşu fareye çevirir) kısa süreli
--- bir koruma ile çift tetiklenmeyi engelliyoruz.
-local function now_s()
-    if socket and socket.gettime then
-        return socket.gettime()
-    end
-    return os.clock()
-end
-
-local function menu_tap(self, x, y)
-    local now = now_s()
-    local g = self.tapguard
-    if g and (now - g.t) < 0.08 and math.abs(g.x - x) < 40 and math.abs(g.y - y) < 40 then
-        return true
-    end
-    local act = hit(self, x, y)
-    if not act then
-        return false
-    end
-    self.tapguard = { t = now, x = x, y = y }
-    do_action(self, act)
-    return true
-end
-
-local function tap_press(self, x, y, id)
-    if menu_tap(self, x, y) then
-        return
-    end
-    local key = hit_pad(self, x, y)
-    if key and not self.touchmap[id] then
-        self.touchmap[id] = key
-        set_pad_active(self, key, true)
-        hud_post("touch", { key = key, value = true })
-    end
-end
-
-local function tap_release(self, id)
-    local key = self.touchmap[id]
-    if key then
-        self.touchmap[id] = nil
-        set_pad_active(self, key, false)
-        hud_post("touch", { key = key, value = false })
-    end
-end
-
--- Çoklu dokunuş: her parmak kendi pedini kontrol eder. Menüler de
--- (fare emülasyonu olmayan cihazlarda) dokunuşla çalışsın diye önce
--- buton deneniyor; çift tetiklenme menu_tap korumasıyla engelleniyor.
 function on_input(self, action_id, action)
-    if action_id == hash("touch") then
-        -- fare / tek dokunuş
-        if action.pressed then
-            tap_press(self, action.x, action.y, 0)
-        elseif action.released then
-            tap_release(self, 0)
-        end
-    elseif action_id == hash("touch_multi") and action.touch then
-        for i = 1, #action.touch do
-            local t = action.touch[i]
-            local id = t.id or i
-            if t.pressed then
-                menu_tap(self, t.x, t.y)
-                if not self.touchmap[id] then
-                    local key = hit_pad(self, t.x, t.y)
-                    if key then
-                        self.touchmap[id] = key
-                        set_pad_active(self, key, true)
-                        hud_post("touch", { key = key, value = true })
-                    end
-                end
-            elseif t.released then
-                tap_release(self, id)
-            end
-        end
-    end
+    -- Dokunmatik pedler kendi Druid bileşenlerinde, menü butonları da Druid
+    -- button bileşenlerinde işlenir.
+    return self.druid:on_input(action_id, action)
 end
 
 function update(self, dt)
-    -- layout is authored in the 1280x720 design space
+    self.druid:update(dt)
+    flush_action(self)
 end
