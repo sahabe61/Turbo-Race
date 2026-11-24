@@ -89,10 +89,30 @@ gerilir. Yazıların küçük ekranlarda okunabilmesi için:
   hale. Pist örnekleme adımı 6'dır, çünkü bir GUI sahnesinde en fazla 512
   dinamik node olabilir (2 oyunculu modda iki minimap birlikte çizilir).
 
+## Arayüz (Druid)
+
+Menü ve yarış arayüzü çalışma anında (runtime) düğümlerle kurulur; etkileşim
+katmanı [Druid](https://github.com/Insality/druid) ile yönetilir:
+
+- `game.project` içinde `druid 1.4.2` ve zorunlu bağımlılığı `defold-event 21`
+  tanımlıdır. Kütüphaneler ilk derlemede bir kez indirilir
+  (`bob --root . resolve` ya da editörde *Project ▸ Fetch Libraries*).
+- Menü, araç seçimi, duraklatma ve sonuç ekranlarındaki tüm butonlar Druid
+  `button` bileşenidir (`hud.gui_script` içindeki `ui_button()`); tıklama
+  düğümün görsel sınırlarından `gui.pick_node` ile alınır.
+- Sürüş pedleri (gaz, fren, direksiyon, nitro) `game/ui/touch_pad.lua`
+  içindeki **özel Druid bileşeni** ile çalışır. Bileşen input'u tüketmez, böylece
+  2 oyunculu modda iki oyuncu aynı anda kendi pedlerine basabilir; her parmak
+  kendi dokunuş kimliğiyle izlenir (`touch` + `touch_multi`).
+- Druid buton geri çağrıları ekranı doğrudan yeniden kurmaz; eylem bir sonraki
+  karede `flush_action()` ile uygulanır. Böylece Druid'in input döngüsü
+  sırasında düğüm silinmez.
+
 ## Geliştirme
 
 Defold 1.14.1 ile açılır (`game.project`).
 Derleme çıktıları `build/` klasörüne gider ve depoya eklenmez.
+Bağımlılıklar `.internal/lib` altında önbelleklenir (depoya eklenmez).
 
 ## GitHub'a gönderme
 
