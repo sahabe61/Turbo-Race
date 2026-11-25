@@ -486,11 +486,10 @@ local function build_hud(self)
         local nacc = { 0.24, 0.76, 0.98 }
         local nglow = img(self, x0 + nx, ny, nw + 54, nh + 46, "glow", { nacc[1], nacc[2], nacc[3], 0.07 })
         local nbase = img(self, x0 + nx, ny, nw, nh, "pill", { 0.03, 0.05, 0.08, 0.62 })
-        local nbar = img(self, x0 + nx, ny - nh / 2 + 8, two and 100 or 132, 5, "pill", { nacc[1], nacc[2], nacc[3], 0.90 })
         local nbs = two and 24 or 28
         local nbolt = img(self, x0 + nx - nw / 2 + (two and 24 or 36), ny + 2, nbs, nbs, "bolt", { 0.70, 0.90, 1.00, 0.92 })
         local nlab = txt(self, x0 + nx + (two and 14 or 16), ny + (two and 4 or 9), "NITRO", two and 0.50 or 0.56, { 1, 1, 1, 0.96 })
-        reg("p" .. k .. "_nitro", { base = nbase, bar = nbar, icon = nbolt, lab = nlab, glow = nglow, acc = nacc }, nbase)
+        reg("p" .. k .. "_nitro", { base = nbase, icon = nbolt, lab = nlab, glow = nglow, acc = nacc }, nbase)
 
         -- touch pause button (between the info panel and the minimap)
         local pax = x0 + (two and 362 or self.halfw / 2)
