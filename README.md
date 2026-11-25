@@ -47,10 +47,28 @@ silueti gibi kurulur:
 - Model: `models/city.model` (+ `game/city.go`, `game/city.factory`), şehir
   binaları `game.script` içindeki `city_building()` ile kurulur.
 
+## Yol kenarı dekorları
+
+Bariyerlerin hemen dışına (pist merkezinden 19.5-26.5 birim) her haritada
+dekorasyonlar dizilir (`game.script` içindeki `roadside()`):
+
+- **ORMAN / KAR:** çam ağaçları (KAR'da kar tutmuş yeşil çamlar), çalılar ve
+  kayalar.
+- **SAKURA:** pembe taçlı ağaçlar, pembe çalılar ve taşlar.
+- **ÇÖL / MARS:** kaktüsler, kaya kümeleri ve kuru çalılar; MARS'ta kızıl
+  kayalar.
+- **GECE ŞEHRİ:** direkli sokak lambaları (sıcak sarı başlık), saksılar ve
+  neon tabelalar.
+
+Dekorlar pistin başka bir bölümüne veya bir binanın tabanına denk gelirse
+yerleştirilmez; böylece ne yolun üstünde ne de binaların içinde kalırlar.
+Yalnızca görseldirler, çarpışma kutuları yoktur.
+
 ## Çizim bütçesi (draw call sınırı)
 
 Gece şehrinde 62 bina (podyum + kule + setback + çatı detayları), yol parçaları,
-bariyerler ve araçlar birlikte kare başına ~1100 model çizimi üretir. Defold'un
+bariyerler, yol kenarı dekorları ve araçlar birlikte kare başına ~1500 model
+çizimi üretir. Defold'un
 varsayılan `[graphics] max_draw_calls = 1024` sınırı aşıldığında motor fazlalık
 çizimleri sessizce atlar; bu durumda oyuncunun arabası, start çizgisi ve yakın
 nesneler görünmez olur. Bu yüzden `game.project` içinde:

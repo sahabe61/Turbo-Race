@@ -78,6 +78,10 @@ local function city_building(self, x, z, seed)
         col = { tone * 1.22, tone * 1.00, tone * 0.86 }
     end
 
+    -- yol kenari dekorlari binanin icine girmesin diye taban alani kaydedilir
+    self.blockers = self.blockers or {}
+    self.blockers[#self.blockers + 1] = { x = x, z = z, r = math.max(w, d) * 0.5 + 0.4 }
+
     -- zemin kat / podyum (biraz genis)
     local ph = hf * (1 + math.random(0, 1))
     city_tile(self, x, ph * 0.5, z, yaw, w * 1.06, ph, d * 1.06,
@@ -122,6 +126,7 @@ end
 
 local function scatter(self, map)
     math.randomseed(7919)
+    self.blockers = {}
     local S = self.S
     local n = #S
     local night = map.night
@@ -130,7 +135,7 @@ local function scatter(self, map)
     local desert = map.name == "ÇÖL" or map.name == "MARS"
     local sakura = map.name == "SAKURA"
     local count = city and 62 or 80
-    local clear = TW / 2 + (city and 24 or 12)
+    local clear = TW / 2 + (city and 29 or 12)
     local placed = 0
     local tries = 0
     while placed < count and tries < count * 6 do
@@ -200,6 +205,157 @@ local function scatter(self, map)
     end
 end
 
+-- Yol kenari dekorlari: bariyerlerin hemen disina dizilen kucuk nesneler.
+-- Her tema kendi prop setini kullanir; konumlar pistin baska bir bolumune
+-- veya bir binaya denk gelmiyorsa yerlestirilir.
+local function roadside(self, map)
+    math.randomseed(5081)
+    local S = self.S
+    local n = #S
+    local city = map.name == "GECE ŞEHRİ"
+    local sakura = map.name == "SAKURA"
+    local snow = map.name == "KAR"
+    local desert = map.name == "ÇÖL" or map.name == "MARS"
+    local mars = map.name == "MARS"
+
+    local function mul(c, k)
+        return { c[1] * k, c[2] * k, c[3] * k }
+    end
+
+    -- prop merkezi pist merkezine en az 19.2 birim uzak olmali (duvar 17.45'te)
+    local function free(x, z)
+        for j = 1, n do
+            local dx, dz = S[j][1] - x, S[j][2] - z
+            if dx * dx + dz * dz < 370 then
+                return false
+            end
+        end
+        if self.blockers then
+            for k = 1, #self.blockers do
+                local b = self.blockers[k]
+                local dx, dz = b.x - x, b.z - z
+                if dx * dx + dz * dz < b.r * b.r then
+                    return false
+                end
+            end
+        end
+        return true
+    end
+
+    local function tree(x, z, s, lo, hi)
+        tile(self, x, 1.5 * s, z, 0, 0.9 * s, 3.0 * s, 0.9 * s, { 0.33, 0.23, 0.16 })
+        tile(self, x, 4.1 * s, z, 0.5, 3.0 * s, 2.8 * s, 3.0 * s, lo)
+        tile(self, x, 6.3 * s, z, 1.0, 1.9 * s, 2.1 * s, 1.9 * s, hi)
+    end
+
+    local function cactus(x, z, s)
+        local c = { 0.22, 0.47, 0.21 }
+        tile(self, x, 1.9 * s, z, 0, 0.7 * s, 3.8 * s, 0.7 * s, c)
+        tile(self, x + 0.75 * s, 2.3 * s, z, 0, 1.5 * s, 0.5 * s, 0.5 * s, c)
+        tile(self, x + 1.25 * s, 2.75 * s, z, 0, 0.5 * s, 1.4 * s, 0.5 * s, c)
+    end
+
+    local function bush(x, z, s, col)
+        tile(self, x, 0.45 * s, z, math.random() * 3, 1.9 * s, 0.9 * s, 1.6 * s, col)
+    end
+
+    local function rock(x, z, s, col)
+        tile(self, x, 0.5 * s, z, math.random() * 3, 1.7 * s, 1.0 * s, 1.5 * s, col)
+        if math.random() < 0.55 then
+            tile(self, x + 1.2 * s, 0.32 * s, z - 0.7 * s, math.random() * 3,
+                0.9 * s, 0.64 * s, 0.8 * s, mul(col, 0.85))
+        end
+    end
+
+    local function lamp(x, z, yaw, rx, rz)
+        tile(self, x, 3.7, z, 0, 0.30, 7.4, 0.30, { 0.10, 0.11, 0.14 })
+        tile(self, x + rx * 0.95, 7.2, z + rz * 0.95, yaw, 1.9, 0.22, 0.28, { 0.10, 0.11, 0.14 })
+        tile(self, x + rx * 1.9, 6.95, z + rz * 1.9, yaw, 1.25, 0.50, 1.25, { 1.00, 0.86, 0.52 })
+    end
+
+    local function planter(x, z)
+        tile(self, x, 0.36, z, 0, 2.2, 0.72, 1.5, { 0.28, 0.30, 0.36 })
+        tile(self, x, 1.05, z, math.random() * 3, 1.7, 0.9, 1.1, { 0.15, 0.31, 0.19 })
+    end
+
+    local function sign(x, z, yaw, tx, tz, col)
+        tile(self, x - tx * 1.05, 1.4, z - tz * 1.05, 0, 0.22, 2.8, 0.22, { 0.10, 0.11, 0.14 })
+        tile(self, x + tx * 1.05, 1.4, z + tz * 1.05, 0, 0.22, 2.8, 0.22, { 0.10, 0.11, 0.14 })
+        tile(self, x, 3.2, z, yaw, 3.0, 1.6, 0.30, col)
+    end
+
+    for i = 2, n - 12, 2 do
+        local a = S[i]
+        local b = S[wrapi(i + 1, n)]
+        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local l = math.sqrt(dx * dx + dz * dz)
+        if l > 0.001 then
+            local tx, tz = dx / l, dz / l
+            local yaw = math.atan2(tx, tz)
+            for s = -1, 1, 2 do
+                if math.random() < 0.55 then
+                    local d = city and (19.5 + math.random() * 2.5) or (20.5 + math.random() * 6.0)
+                    local lat = s * d
+                    local x = a[1] - tz * lat
+                    local z = a[2] + tx * lat
+                    if free(x, z) then
+                        local rx, rz = tz * s, -tx * s   -- yola bakan yon
+                        local r = math.random()
+                        if city then
+                            if r < 0.70 then
+                                lamp(x, z, yaw, rx, rz)
+                            elseif r < 0.84 then
+                                planter(x, z)
+                            elseif r < 0.93 then
+                                bush(x, z, 1.0, { 0.13, 0.28, 0.17 })
+                            else
+                                sign(x, z, yaw, tx, tz, (math.random() < 0.5) and map.w1 or map.w2)
+                            end
+                        elseif sakura then
+                            if r < 0.55 then
+                                tree(x, z, 0.8 + math.random() * 0.35, map.tc, map.t2 or map.tc)
+                            elseif r < 0.82 then
+                                bush(x, z, 0.9 + math.random() * 0.4, mul(map.tc, 0.92))
+                            else
+                                rock(x, z, 0.7 + math.random() * 0.5, map.kb)
+                            end
+                        elseif desert then
+                            if r < (mars and 0.30 or 0.40) then
+                                if mars then
+                                    rock(x, z, 1.0 + math.random() * 0.8, map.rc or map.tc)
+                                else
+                                    cactus(x, z, 0.8 + math.random() * 0.4)
+                                end
+                            elseif r < 0.62 then
+                                rock(x, z, 0.6 + math.random() * 0.9, map.kb)
+                            elseif r < 0.85 then
+                                bush(x, z, 0.8 + math.random() * 0.5,
+                                    mars and { 0.38, 0.19, 0.13 } or { 0.52, 0.42, 0.24 })
+                            else
+                                rock(x, z, 1.2 + math.random() * 0.8, map.tc)
+                            end
+                        else
+                            if r < 0.58 then
+                                local s2 = 0.72 + math.random() * 0.4
+                                if snow then
+                                    tree(x, z, s2, { 0.19, 0.38, 0.29 }, map.tc)
+                                else
+                                    tree(x, z, s2, map.tc, map.t2 or map.tc)
+                                end
+                            elseif r < 0.84 then
+                                bush(x, z, 0.9 + math.random() * 0.4,
+                                    snow and { 0.86, 0.91, 0.95 } or map.t2 or map.tc)
+                            else
+                                rock(x, z, 0.7 + math.random() * 0.5, map.kb)
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+
 local function build_world(self, map)
     clear_world(self)
     self.S = tracklib.build(map, N)
@@ -253,6 +409,7 @@ local function build_world(self, map)
     tile(self, s0[1], 0.34, s0[2] + 0.9, yaw0, TW, 0.12, 0.7, { 0.08, 0.08, 0.08 })
 
     scatter(self, map)
+    roadside(self, map)
 end
 
 -------------------------------------------------------------------------------
