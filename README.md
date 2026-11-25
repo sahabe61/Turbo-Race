@@ -86,8 +86,11 @@ gerilir. Yazıların küçük ekranlarda okunabilmesi için:
 - Araç açıklamaları kart genişliğine sığacak şekilde kısa tutulur.
 - Minimap 176 px'lik yuvarlatılmış bir çerçevede çizilir: koyu asfalt bandı
   üzerine parlak orta çizgi, turuncu start işareti ve araç noktalarına koyu
-  hale. Pist örnekleme adımı 6'dır, çünkü bir GUI sahnesinde en fazla 512
-  dinamik node olabilir (2 oyunculu modda iki minimap birlikte çizilir).
+  hale. Pist örnekleme adımı 6'dır. HUD sahnesinin node sınırı `game/hud.gui`
+  içinde `max_nodes: 1024` olarak ayarlıdır (Defold varsayılanı 512): menü
+  düğümleri silinip aynı karede yarış HUD'u kurulurken ve 2 oyunculu modda iki
+  minimap birlikte çizilirken 512 node yetmiyor, ikinci oyuncunun HUD'u eksik
+  kalıyordu.
 
 ## Arayüz (Druid)
 
