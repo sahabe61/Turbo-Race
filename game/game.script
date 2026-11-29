@@ -689,7 +689,12 @@ local function start_race(self)
         local o = self.obstacles[i]
         obs[i] = { x = o.x, z = o.z, kind = o.kind }
     end
-    msg.post("/hud#gui", "race", { p = p, names = names, laps = self.sel.laps, m = self.sel.m, n = N, obs = obs })
+    local zones = {}
+    for i = 1, #self.zones do
+        local z = self.zones[i]
+        zones[i] = { k = z.k, i0 = z.i0, i1 = z.i1 }
+    end
+    msg.post("/hud#gui", "race", { p = p, names = names, laps = self.sel.laps, m = self.sel.m, n = N, obs = obs, zones = zones })
 
     sound.play("#s_engine", { gain = 0.35, speed = 1.0 })
 end
