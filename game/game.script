@@ -2,7 +2,7 @@ local config = require("game.config")
 local tracklib = require("game.track")
 
 local N = 500                -- physics sample count
-local TW = 14                -- road width
+local TW = 18                -- road width
 local WB = TW / 2 + 10       -- wall offset
 local CAR_R = 1.55           -- car collision radius
 
@@ -223,11 +223,12 @@ local function roadside(self, map)
         return { c[1] * k, c[2] * k, c[3] * k }
     end
 
-    -- prop merkezi pist merkezine en az 19.2 birim uzak olmali (duvar 17.45'te)
+    -- prop merkezi pist merkezine en az 21.2 birim uzak olmali (duvar 19.45'te)
     local function free(x, z)
+        local min_d2 = (WB + 2.2) * (WB + 2.2)
         for j = 1, n do
             local dx, dz = S[j][1] - x, S[j][2] - z
-            if dx * dx + dz * dz < 370 then
+            if dx * dx + dz * dz < min_d2 then
                 return false
             end
         end
@@ -501,9 +502,9 @@ local function make_obstacles(self, map)
         elseif math.random() < 0.5 then
             side = -1
         end
-        -- en fazla 3.3 birim yana: engelin dis kenari 4.6'yi gecmez, karsi
-        -- seritte her zaman en az ~6 birim gecis alani kalir.
-        local lat = side * (0.7 + math.random() * 2.6)
+        -- en fazla 5.0 birim yana: engelin dis kenari 6.25'i gecmez, karsi
+        -- seritte her zaman en az ~11.7 birim gecis alani kalir.
+        local lat = side * (0.8 + math.random() * 4.2)
         local a = S[i]
         local b = S[wrapi(i + 1, n)]
         local dx, dz = b[1] - a[1], b[2] - a[2]
@@ -1167,7 +1168,7 @@ local function ai(self, c, map)
         end
     end
     if ob then
-        local L = 5.4
+        local L = TW / 2 - 1.6
         local lo = ob.lat - ob.r - 1.6
         local hi = ob.lat + ob.r + 1.6
         if lo + L > L - hi then
@@ -1184,7 +1185,7 @@ local function ai(self, c, map)
         local dd = ins and 0 or d0
         if (ins or (d0 > 2 and d0 < 30)) and dd <= bd then
             bd = dd
-            lat = -4.5 * (z.k == "oil" and 1 or 0.8)
+            lat = -(TW / 2 - 1.2) * (z.k == "oil" and 1 or 0.8)
         end
     end
     local tx = t0[1] - (t1[2] - t0[2]) / tl * lat
