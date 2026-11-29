@@ -377,13 +377,12 @@ local function build_hud(self)
         panel.lap = txt(self, x0 + 18, VH - 54, "TUR 1/3 · 1/8", 0.52, C_GRAY, gui.PIVOT_W)
 
         -- minimap: rounded frame, dark asphalt band and a bright centre line
-        -- (node budget is limited: max 512 dynamic gui nodes, so the loop is
-        -- sampled sparsely and drawn with overlapping discs)
-        local ms = 176
+        -- (track is sampled sparsely and drawn with overlapping discs)
+        local ms = 184
         local mx = x0 + self.halfw - ms / 2 - 16
         local my = VH - ms / 2 - 16
-        img(self, mx, my, ms + 14, ms + 14, "rrect", { 0.02, 0.03, 0.06, 0.88 })
-        img(self, mx, my, ms, ms, "rrect", { 0.055, 0.072, 0.105, 1 })
+        img(self, mx, my, ms + 14, ms + 14, "rrect", { 0.01, 0.02, 0.04, 0.92 })
+        img(self, mx, my, ms, ms, "rrect", { 0.045, 0.060, 0.090, 1 })
         panel.mini = { x = mx, y = my, s = ms }
         panel.cardots = {}
         build_track(self)
@@ -393,26 +392,28 @@ local function build_hud(self)
             for i = 1, #td.pts do
                 local pt = td.pts[i]
                 img(self, mx + (pt.x - td.cx) * scale, my + (pt.z - td.cz) * scale,
-                    11.0, 11.0, "circle", { 0.22, 0.27, 0.35, 1 })
+                    12.0, 12.0, "circle", { 0.18, 0.22, 0.30, 1 })
             end
             local zones = self.race.zones or {}
             for i = 1, #td.pts do
                 local pt = td.pts[i]
                 local si = 1 + (i - 1) * 6
-                local col = { 0.91, 0.95, 1.00, 1 }
+                local col = { 0.94, 0.97, 1.00, 1 }
+                local dot = 7.2
                 for zi = 1, #zones do
                     local z = zones[zi]
                     if si >= z.i0 and si <= z.i1 then
                         if z.k == "oil" then
-                            col = { 0.35, 0.75, 1.00, 1 }   -- kaygan: mavi
+                            col = { 0.30, 0.82, 1.00, 1 }   -- kaygan: mavi
                         else
-                            col = { 0.82, 0.62, 0.38, 1 }   -- bozuk: kahverengi
+                            col = { 0.98, 0.72, 0.22, 1 }   -- bozuk: kahverengi/turuncu
                         end
+                        dot = 7.8
                         break
                     end
                 end
                 img(self, mx + (pt.x - td.cx) * scale, my + (pt.z - td.cz) * scale,
-                    6.2, 6.2, "circle", col)
+                    dot, dot, "circle", col)
             end
             -- baslangic cizgisi: pist yonune dik belirgin beyaz cizgi
             local p0 = td.pts[1]
@@ -420,15 +421,15 @@ local function build_hud(self)
             local tdx, tdz = p1.x - p0.x, p1.z - p0.z
             local tl = math.sqrt(tdx * tdx + tdz * tdz)
             local sx, sy = mx + (p0.x - td.cx) * scale, my + (p0.z - td.cz) * scale
-            local sw, sh = 18, 4
+            local sw, sh = 24, 5
             if tl > 0.001 then
                 local ang = math.deg(math.atan2(tdx, -tdz))
-                local bgn = box(self, sx, sy, sw + 2, sh + 2, { 0, 0, 0, 0.95 })
+                local bgn = box(self, sx, sy, sw + 4, sh + 4, { 0, 0, 0, 0.98 })
                 gui.set_euler(bgn, vmath.vector3(0, 0, ang))
                 local lnn = box(self, sx, sy, sw, sh, { 1, 1, 1, 1 })
                 gui.set_euler(lnn, vmath.vector3(0, 0, ang))
             else
-                img(self, sx, sy, 10, 10, "circle", { 1, 1, 1, 1 })
+                img(self, sx, sy, 12, 12, "circle", { 1, 1, 1, 1 })
             end
             -- engeller: minimap uzerinde kucuk renkli noktalar
             local obs = self.race.obs or {}
@@ -438,18 +439,18 @@ local function build_hud(self)
                 local oy = my + (o.z - td.cz) * scale
                 local oc
                 if o.kind == 1 then
-                    oc = { 1.00, 0.55, 0.10, 1 }       -- koni: turuncu
+                    oc = { 1.00, 0.60, 0.12, 1 }       -- koni: turuncu
                 elseif o.kind == 2 then
-                    oc = { 0.95, 0.25, 0.25, 1 }       -- varil: kirmizi
+                    oc = { 1.00, 0.28, 0.28, 1 }       -- varil: kirmizi
                 else
-                    oc = { 0.72, 0.60, 0.48, 1 }       -- kaya: bej
+                    oc = { 0.82, 0.70, 0.56, 1 }       -- kaya: bej
                 end
-                img(self, ox, oy, 4.2, 4.2, "circle", oc)
+                img(self, ox, oy, 6.0, 6.0, "circle", oc)
             end
         end
         for i = 1, 8 do
-            local ring = img(self, mx, my, 11.5, 11.5, "circle", { 0.02, 0.03, 0.05, 0.95 })
-            local dot = img(self, mx, my, 7.5, 7.5, "circle", { 1, 1, 1, 1 })
+            local ring = img(self, mx, my, 13.5, 13.5, "circle", { 0.02, 0.03, 0.05, 0.95 })
+            local dot = img(self, mx, my, 9.0, 9.0, "circle", { 1, 1, 1, 1 })
             panel.cardots[i] = { ring = ring, dot = dot }
         end
 
