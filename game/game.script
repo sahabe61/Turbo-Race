@@ -2,7 +2,7 @@ local config = require("game.config")
 local tracklib = require("game.track")
 
 local N = 500                -- physics sample count
-local TW = 18                -- road width
+local TW = 16                -- road width
 local WB = TW / 2 + 7        -- wall offset
 local CAR_R = 1.55           -- car collision radius
 
@@ -502,9 +502,9 @@ local function make_obstacles(self, map)
         elseif math.random() < 0.5 then
             side = -1
         end
-        -- en fazla 5.0 birim yana: engelin dis kenari 6.25'i gecmez, karsi
-        -- seritte her zaman en az ~11.7 birim gecis alani kalir.
-        local lat = side * (0.8 + math.random() * 4.2)
+        -- engeli yol kenarına çok yaklaştırmadan yerleştir; karşı şeritte geçiş alanı bırak.
+        local max_lat = TW / 2 - 4.0
+        local lat = side * (0.8 + math.random() * math.max(0.5, max_lat - 0.8))
         local a = S[i]
         local b = S[wrapi(i + 1, n)]
         local dx, dz = b[1] - a[1], b[2] - a[2]
