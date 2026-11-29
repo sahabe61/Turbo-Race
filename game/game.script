@@ -1297,10 +1297,7 @@ local function update_cameras(self)
     for i = n + 1, #views do
         views[i] = nil
     end
-    if self._views_n ~= n then
-        self._views_n = n
-        msg.post("@render:", "views", { views = views })
-    end
+    msg.post("@render:", "views", { views = views })
 end
 
 local function hud_update(self)
@@ -1411,10 +1408,7 @@ function update(self, dt)
         v.target = vmath.vector3(cx - math.sin(t) * off, 0, cz + math.cos(t) * off)
         v.fov = math.rad(55)
         for i = 2, #views do views[i] = nil end
-        if self._views_n ~= 1 then
-            self._views_n = 1
-            msg.post("@render:", "views", { views = views })
-        end
+        msg.post("@render:", "views", { views = views })
         return
     end
 
