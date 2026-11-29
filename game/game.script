@@ -3,7 +3,7 @@ local tracklib = require("game.track")
 
 local N = 500                -- physics sample count
 local TW = 18                -- road width
-local WB = TW / 2 + 10       -- wall offset
+local WB = TW / 2 + 7        -- wall offset
 local CAR_R = 1.55           -- car collision radius
 
 local COL_DARK = { 0.10, 0.11, 0.13 }
@@ -223,7 +223,7 @@ local function roadside(self, map)
         return { c[1] * k, c[2] * k, c[3] * k }
     end
 
-    -- prop merkezi pist merkezine en az 21.2 birim uzak olmali (duvar 19.45'te)
+    -- prop merkezi pist merkezine en az (WB+2.2) birim uzak olmali (duvar dis kenari WB+0.45)
     local function free(x, z)
         local min_d2 = (WB + 2.2) * (WB + 2.2)
         for j = 1, n do
@@ -311,7 +311,7 @@ local function roadside(self, map)
             local yaw = math.atan2(tx, tz)
             for s = -1, 1, 2 do
                 if math.random() < 0.55 then
-                    local d = city and (21.4 + math.random() * 1.8) or (21.4 + math.random() * 4.5)
+                    local d = city and (19.5 + math.random() * 2.5) or (20.5 + math.random() * 6.0)
                     local lat = s * d
                     local x = a[1] - tz * lat
                     local z = a[2] + tx * lat
