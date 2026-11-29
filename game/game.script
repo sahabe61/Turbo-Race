@@ -1215,20 +1215,45 @@ local function collide_cars(self, dt)
             local dx, dz = A.x - B.x, A.z - B.z
             local d = math.sqrt(dx * dx + dz * dz)
             if d < 3.6 and d > 0.0001 then
-                local p = (3.6 - d) * 0.5
                 local nx, nz = dx / d, dz / d
+                local p = (3.6 - d) * 0.5
                 A.x = A.x + nx * p
                 A.z = A.z + nz * p
                 B.x = B.x - nx * p
                 B.z = B.z - nz * p
-                A.v = A.v * 0.97
-                B.v = B.v * 0.97
+
+                local avx, avz = math.sin(A.vh) * A.v, math.cos(A.vh) * A.v
+                local bvx, bvz = math.sin(B.vh) * B.v, math.cos(B.vh) * B.v
+                local rel = (avx - bvx) * nx + (avz - bvz) * nz
+                if rel < 0 then
+                    local imp = -rel * 0.45
+                    avx = avx - imp * nx
+                    avz = avz - imp * nz
+                    bvx = bvx + imp * nx
+                    bvz = bvz + imp * nz
+                    local function reproject(c, vx, vz)
+                        local fx, fz = math.sin(c.vh), math.cos(c.vh)
+                        local forward = vx * fx + vz * fz
+                        local side = vx * fz - vz * fx
+                        c.v = forward * 0.98
+                        c.vh = c.vh + math.atan2(side, math.max(1, math.abs(forward))) * 0.18
+                    end
+                    reproject(A, avx, avz)
+                    reproject(B, bvx, bvz)
+                    if math.abs(rel) > 8 and (self._last_crash_t or -1) < self.gt - 0.2 then
+                        self.last_crash = self.gt
+                        self._last_crash_t = self.gt
+                    end
+                else
+                    A.v = A.v * 0.99
+                    B.v = B.v * 0.99
+                end
             end
         end
     end
 end
 
-local function collide_obstacles(self)
+local function collide_obstacles(self, dt)
     local cars = self.cars
     local obstacles = self.obstacles
     for a = 1, #cars do
@@ -1239,15 +1264,19 @@ local function collide_obstacles(self)
             local d = math.sqrt(dx * dx + dz * dz)
             local m = o.r + 1.4
             if d < m and d > 0.0001 then
-                c.x = o.x + dx / d * m
-                c.z = o.z + dz / d * m
+                local nx, nz = dx / d, dz / d
+                c.x = o.x + nx * m
+                c.z = o.z + nz * m
+                local away = math.atan2(nx, nz)
+                local da = ang_diff(away, c.vh)
+                c.vh = c.vh + da * math.min(1, 2.5 * dt)
                 if (c.ot or 0) < self.gt then
                     c.ot = self.gt + 0.5
-                    if c.v > 10 then
+                    if math.abs(c.v) > 10 then
                         self.last_crash = self.gt
                     end
                 end
-                c.v = c.v * 0.5
+                c.v = c.v * 0.55
             end
         end
     end
@@ -1551,7 +1580,7 @@ function update(self, dt)
         end
 
         collide_cars(self, dt)
-        collide_obstacles(self)
+        collide_obstacles(self, dt)
 
         if self.sel.drift == 1 and self.cd <= 0 and self.gt >= self.sel.dur then
             for i = 1, #self.cars do
