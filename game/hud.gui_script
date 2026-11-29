@@ -400,9 +400,38 @@ local function build_hud(self)
                 img(self, mx + (pt.x - td.cx) * scale, my + (pt.z - td.cz) * scale,
                     6.2, 6.2, "circle", { 0.91, 0.95, 1.00, 1 })
             end
+            -- baslangic cizgisi: pist yonune dik belirgin beyaz cizgi
             local p0 = td.pts[1]
-            img(self, mx + (p0.x - td.cx) * scale, my + (p0.z - td.cz) * scale,
-                8, 8, "circle", C_ORANGE)
+            local p1 = td.pts[2] or td.pts[#td.pts]
+            local tdx, tdz = p1.x - p0.x, p1.z - p0.z
+            local tl = math.sqrt(tdx * tdx + tdz * tdz)
+            local sx, sy = mx + (p0.x - td.cx) * scale, my + (p0.z - td.cz) * scale
+            local sw, sh = 18, 4
+            if tl > 0.001 then
+                local ang = math.deg(math.atan2(tdx, -tdz))
+                local bgn = box(self, sx, sy, sw + 2, sh + 2, { 0, 0, 0, 0.95 })
+                gui.set_euler(bgn, vmath.vector3(0, 0, ang))
+                local lnn = box(self, sx, sy, sw, sh, { 1, 1, 1, 1 })
+                gui.set_euler(lnn, vmath.vector3(0, 0, ang))
+            else
+                img(self, sx, sy, 10, 10, "circle", { 1, 1, 1, 1 })
+            end
+            -- engeller: minimap uzerinde kucuk renkli noktalar
+            local obs = self.race.obs or {}
+            for i = 1, #obs do
+                local o = obs[i]
+                local ox = mx + (o.x - td.cx) * scale
+                local oy = my + (o.z - td.cz) * scale
+                local oc
+                if o.kind == 1 then
+                    oc = { 1.00, 0.55, 0.10, 1 }       -- koni: turuncu
+                elseif o.kind == 2 then
+                    oc = { 0.95, 0.25, 0.25, 1 }       -- varil: kirmizi
+                else
+                    oc = { 0.72, 0.60, 0.48, 1 }       -- kaya: bej
+                end
+                img(self, ox, oy, 4.2, 4.2, "circle", oc)
+            end
         end
         for i = 1, 8 do
             local ring = img(self, mx, my, 11.5, 11.5, "circle", { 0.02, 0.03, 0.05, 0.95 })

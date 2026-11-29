@@ -474,7 +474,7 @@ local function make_obstacles(self, map)
             else
                 tile(self, x, 0.7, z, math.random() * 3, 1.7, 1.4, 1.7, { 0.55, 0.43, 0.39 })
             end
-            self.obstacles[#self.obstacles + 1] = { x = x, z = z, r = r, i = i, lat = lat }
+            self.obstacles[#self.obstacles + 1] = { x = x, z = z, r = r, i = i, lat = lat, kind = kind }
             placed[#placed + 1] = { i = i, side = side }
         end
     end
@@ -684,7 +684,12 @@ local function start_race(self)
     for i = 1, #self.cars do
         names[i] = self.cars[i].st.n
     end
-    msg.post("/hud#gui", "race", { p = p, names = names, laps = self.sel.laps, m = self.sel.m, n = N })
+    local obs = {}
+    for i = 1, #self.obstacles do
+        local o = self.obstacles[i]
+        obs[i] = { x = o.x, z = o.z, kind = o.kind }
+    end
+    msg.post("/hud#gui", "race", { p = p, names = names, laps = self.sel.laps, m = self.sel.m, n = N, obs = obs })
 
     sound.play("#s_engine", { gain = 0.35, speed = 1.0 })
 end
