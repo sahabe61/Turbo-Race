@@ -806,7 +806,7 @@ end
 
 function init(self)
     msg.post(".", "acquire_input_focus")
-    self.sel = { p = 1, m = 1, c = { 1, 2, 3, 4 }, laps = 3, col = { nil, nil, nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, hq = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
+    self.sel = { p = 1, m = 1, c = { 1, 2, 3, 4 }, laps = 3, col = { nil, nil, nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
     self.act = {}
     self.touch = {}
     self.mode = "menu"

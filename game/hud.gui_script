@@ -277,7 +277,6 @@ local function build_menu(self)
         txt(self, 620, sy0 - sdy * 3, "DRİFTTE YOK", 0.40, C_DIM, gui.PIVOT_E)
     end
     setting(sy0 - sdy * 4, "SES EFEKTLERİ", sel.sfx == 1, { "sfx" })
-    setting(sy0 - sdy * 5, "GRAFİK: YÜKSEK", sel.hq == 1, { "hq" })
 
     txt(self, 40, 8, "DOKUNMATİK KONTROL   ·   DURAKLAT: ÜST ORTA   ·   NİTRO: ALT ORTA", 0.36, C_GRAY, gui.PIVOT_W)
 
@@ -1128,7 +1127,7 @@ function init(self)
     self.nodes = {}
     self.panels = {}
     self.pending = nil
-    self.sel = { p = 1, m = 1, c = { 1, 2, 3, 4 }, laps = 3, col = { nil, nil, nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, hq = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
+    self.sel = { p = 1, m = 1, c = { 1, 2, 3, 4 }, laps = 3, col = { nil, nil, nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
     self.best = {}
     self.mode = "loading"
     self.race = { p = 1 }
