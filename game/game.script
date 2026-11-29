@@ -582,11 +582,19 @@ local function spawn_car(self, ci, col, bot, slot)
         print("ERROR: car spawn failed")
         return nil
     end
+    local base = config.CARS[ci]
+    local st = base
+    if not bot and self.sel.mod == 1 then
+        local up = self.sel.up[slot] or self.sel.up[1]
+        st = config.mod_stats(base, up, true)
+    end
+    st.nr = st.nr or 6
+    st.brk = st.brk or 1
     local car = {
-        id = id, st = config.CARS[ci], ci = ci, col = col, bot = bot,
+        id = id, st = st, ci = ci, col = col, bot = bot,
         h = h, vh = h, ch = h, v = 0, idx = pi, lap = 0, off = false, started = (pi < n * 0.5),
         fin = false, ft = 0, nt = 100, nb = false, zn = nil, sl = 0,
-        x = x, z = z, t = 0,
+        x = x, z = z, t = 0, dp = 0,
         inp = { t = false, b = false, s = 0, n = false },
     }
     self.cars[#self.cars + 1] = car
@@ -612,14 +620,17 @@ end
 -------------------------------------------------------------------------------
 
 local function best_key(self)
-    return self.sel.m .. "_" .. self.sel.laps .. "_" .. self.sel.obs
+    if self.sel.drift == 1 then
+        return "drift_" .. self.sel.m .. "_" .. self.sel.dur
+    end
+    return self.sel.m .. "_" .. self.sel.laps .. "_" .. self.sel.obs .. (self.sel.mod == 1 and "_m" or "")
 end
 
-local function save_best(self, t)
+local function save_best(self, t, higher)
     local key = best_key(self)
     local cur = self.best[key]
     local rec = false
-    if not cur or t < cur then
+    if not cur or (higher and t > cur) or ((not higher) and t < cur) then
         self.best[key] = t
         rec = true
         sys.save(sys.get_save_file("turbo_yaris", "best"), self.best)
@@ -644,15 +655,24 @@ end
 local function start_race(self)
     clear_cars(self)
     clear_world(self)
-    local map = config.MAPS[self.sel.m]
+    local drift = self.sel.drift == 1
+    local mapset = drift and config.DRIFT_MAPS or config.MAPS
+    local mi = math.max(1, math.min(self.sel.m, #mapset))
+    self.sel.m = mi
+    local map = mapset[mi]
     -- Sahne serpistirmesi kendi sabit tohumunu kullaniyor; oyun rastgeleligini
     -- (engeller, zemin bolgeleri, bot araclari) ondan ayri tutuyoruz ki her
     -- yarista dizilim farkli olsun.
     local seed = fresh_seed(self)
     build_world(self, map)
     math.randomseed(seed)
-    make_obstacles(self, map)
-    make_zones(self, map)
+    if drift then
+        self.obstacles = {}
+        self.zones = { { i0 = 0, i1 = N, a = -8, b = 8, k = "oil" } }
+    else
+        make_obstacles(self, map)
+        make_zones(self, map)
+    end
 
     local p = self.sel.p
     local col1 = self.sel.col[1] or config.CARS[self.sel.c[1]].col
@@ -662,12 +682,17 @@ local function start_race(self)
     if p == 2 then
         spawn_car(self, self.sel.c[2], col2, false, 2)
     else
-        local bi = math.random(1, #config.CARS)
-        spawn_car(self, bi, config.CARS[bi].col, true, 2)
+        if self.sel.nobot ~= 1 then
+            local bi = math.random(1, #config.CARS)
+            spawn_car(self, bi, config.CARS[bi].col, true, 2)
+        end
     end
-    for slot = 3, 8 do
-        local bi = math.random(1, #config.CARS)
-        spawn_car(self, bi, config.CARS[bi].col, true, slot)
+    if self.sel.nobot ~= 1 then
+        local start_slot = 3
+        for slot = start_slot, 8 do
+            local bi = math.random(1, #config.CARS)
+            spawn_car(self, bi, config.CARS[bi].col, true, slot)
+        end
     end
 
     self.mode = "race"
@@ -694,7 +719,7 @@ local function start_race(self)
         local z = self.zones[i]
         zones[i] = { k = z.k, i0 = z.i0, i1 = z.i1 }
     end
-    msg.post("/hud#gui", "race", { p = p, names = names, laps = self.sel.laps, m = self.sel.m, n = N, obs = obs, zones = zones })
+    msg.post("/hud#gui", "race", { p = p, names = names, laps = self.sel.laps, m = self.sel.m, n = N, obs = obs, zones = zones, drift = drift, dur = self.sel.dur })
 
     sound.play("#s_engine", { gain = 0.35, speed = 1.0 })
 end
@@ -709,7 +734,7 @@ end
 
 function init(self)
     msg.post(".", "acquire_input_focus")
-    self.sel = { p = 1, m = 1, c = { 1, 2 }, laps = 3, col = { nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1 }
+    self.sel = { p = 1, m = 1, c = { 1, 2 }, laps = 3, col = { nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
     self.act = {}
     self.touch = {}
     self.mode = "menu"
@@ -804,13 +829,13 @@ local function step_car(self, c, dt, map)
     if nb then
         c.nt = math.max(0, c.nt - 40 * dt)
     else
-        c.nt = math.min(100, c.nt + 6 * dt)
+        c.nt = math.min(100, c.nt + (st.nr or 6) * dt)
     end
 
     if i.t or nb then
         c.v = c.v + st.acc * dt * (sl and (1 - 0.55 * st.oil) or 1) * (nb and 2.4 or 1)
     elseif i.b then
-        c.v = c.v - (c.v > 0 and 60 or 15) * dt * (sl and (1 - 0.65 * st.oil) or 1)
+        c.v = c.v - (c.v > 0 and 60 or 15) * (st.brk or 1) * dt * (sl and (1 - 0.65 * st.oil) or 1)
     else
         local dec = 8 * dt
         if math.abs(c.v) < dec then
@@ -1058,9 +1083,18 @@ local function standings(self)
     for i = 1, #self.cars do
         order[i] = self.cars[i]
     end
-    table.sort(order, function(a, b)
-        return score(a) > score(b)
-    end)
+    if self.sel.drift == 1 then
+        table.sort(order, function(a, b)
+            local ad = a.dp or 0
+            local bd = b.dp or 0
+            if ad ~= bd then return ad > bd end
+            return score(a) > score(b)
+        end)
+    else
+        table.sort(order, function(a, b)
+            return score(a) > score(b)
+        end)
+    end
     return order
 end
 
@@ -1106,6 +1140,18 @@ local function hud_update(self)
         if tl < 0.0001 then tl = 1 end
         local dir = (c.v >= 0 and 1 or -1) * (math.sin(c.h) * (q2[1] - q[1]) + math.cos(c.h) * (q2[2] - q[2])) / tl
         wr = math.abs(c.v) > 4 and dir < -0.25 and not c.fin
+        local warn = nil
+        local warn_kind = "warn"
+        if wr then
+            warn = "TERS YON"
+            warn_kind = "bad"
+        elseif c.off then
+            warn = "PIST DISI"
+        elseif c.zn == "rough" then
+            warn = "BOZUK YOL"
+        elseif c.zn == "oil" and self.sel.drift ~= 1 then
+            warn = "KAYGAN ZEMIN"
+        end
         humans[k] = {
             lap = math.min(c.lap + 1, self.sel.laps),
             laps = self.sel.laps,
@@ -1113,15 +1159,19 @@ local function hud_update(self)
             total = #self.cars,
             speed = math.floor(math.abs(c.v) * 3.6 + 0.5),
             nitro = math.floor(c.nt),
-            warn = wr and "TERS YON" or (c.off and "PIST DISI" or (c.zn == "rough" and "BOZUK YOL" or (c.zn == "oil" and "KAYGAN ZEMIN" or nil))),
-            warn_kind = wr and "bad" or "warn",
+            warn = warn,
+            warn_kind = warn_kind,
             fin = c.fin,
+            dp = math.floor(c.dp or 0),
         }
     end
     msg.post("/hud#gui", "hud", {
         cd = self.cd,
         cars = cars,
         humans = humans,
+        drift = self.sel.drift == 1,
+        gt = self.gt,
+        dur = self.sel.dur,
     })
 end
 
@@ -1205,7 +1255,14 @@ function update(self, dt)
             if running or c.fin or self.cd > 0 then
                 local was_fin = c.fin
                 step_car(self, c, dt, map)
-                if not was_fin and c.lap >= self.sel.laps then
+                local drift = self.sel.drift == 1
+                if drift and (not c.fin) and self.cd <= 0 and c.zn == "oil" and math.abs(c.v) > 6 then
+                    local an = math.abs(ang_diff(c.h, c.vh))
+                    if an > 0.1 then
+                        c.dp = (c.dp or 0) + an * 57.3 * math.min(3, math.abs(c.v) / 25) * dt * 3 * (c.bot and 1.35 or 1)
+                    end
+                end
+                if not was_fin and not drift and c.lap >= self.sel.laps then
                     c.fin = true
                     c.ft = self.gt
                     if not c.bot then
@@ -1218,6 +1275,16 @@ function update(self, dt)
 
         collide_cars(self, dt)
         collide_obstacles(self)
+
+        if self.sel.drift == 1 and self.cd <= 0 and self.gt >= self.sel.dur then
+            for i = 1, #self.cars do
+                local c = self.cars[i]
+                if not c.fin then
+                    c.fin = true
+                    c.ft = self.gt
+                end
+            end
+        end
 
         -- nitro / crash / lap sounds
         for i = 1, #self.humans do
@@ -1270,6 +1337,13 @@ function update(self, dt)
                 end
             end
             if all_done then
+                if self.sel.drift == 1 then
+                    local best_dp = 0
+                    for i = 1, #self.humans do
+                        best_dp = math.max(best_dp, math.floor(self.humans[i].dp or 0))
+                    end
+                    self.new_record = save_best(self, best_dp, true)
+                end
                 self.race_over = true
                 self.mode = "results"
                 self.end_timer = 1.4
@@ -1280,6 +1354,7 @@ function update(self, dt)
                 msg.post("/hud#gui", "results", {
                     rows = self_result_rows(self),
                     record = self.new_record,
+                    drift = self.sel.drift == 1,
                 })
             end
         end
@@ -1298,6 +1373,7 @@ function self_result_rows(self)
             time = c.fin and string.format("%.1f", c.ft) or "-",
             col = c.col,
             fin = c.fin,
+            dp = math.floor(c.dp or 0),
         }
     end
     return rows
@@ -1327,6 +1403,19 @@ function on_message(self, message_id, message, sender)
             self.sel.mus = v
         elseif f == "sfx" then
             self.sel.sfx = v
+        elseif f == "nobot" then
+            self.sel.nobot = v
+        elseif f == "mod" then
+            self.sel.mod = v
+        elseif f == "drift" then
+            self.sel.drift = v
+            if self.sel.drift == 1 and self.sel.m > #config.DRIFT_MAPS then
+                self.sel.m = 1
+            elseif self.sel.drift ~= 1 and self.sel.m > #config.MAPS then
+                self.sel.m = 1
+            end
+        elseif f == "dur" then
+            self.sel.dur = v
         elseif f == "c1" then
             self.sel.c[1] = v
         elseif f == "c2" then
@@ -1347,6 +1436,28 @@ function on_message(self, message_id, message, sender)
         self.mode = "race"
     elseif message_id == hash("touch") then
         self.touch[message.key] = message.value
+    elseif message_id == hash("mod_up") then
+        local p = message.p or 1
+        local i = message.i or 1
+        local d = message.d or 0
+        local up = self.sel.up[p]
+        if up then
+            local total = 0
+            for k = 1, #up do total = total + up[k] end
+            local nv = (up[i] or 0) + d
+            if nv >= 0 and nv <= config.MMAX then
+                if d > 0 and total >= config.MPTS then
+                    -- no points left
+                else
+                    up[i] = nv
+                end
+            end
+        end
+    elseif message_id == hash("mod_reset") then
+        local p = message.p or 1
+        if self.sel.up[p] then
+            for k = 1, #self.sel.up[p] do self.sel.up[p][k] = 0 end
+        end
     elseif message_id == hash("pause_req") then
         if self.mode == "race" or self.mode == "paused" then
             self.mode = (self.mode == "race") and "paused" or "race"
