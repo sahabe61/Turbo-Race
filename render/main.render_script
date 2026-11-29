@@ -38,8 +38,20 @@ function update(self)
 
     local views = self.views
     local n = #views
-    if n > 0 then
-        local vw = ww / n
+    if n == 4 then
+        local vw = math.floor(ww / 2)
+        local vh = math.floor(wh / 2)
+        for i = 1, 4 do
+            local v = views[i]
+            local col = (i - 1) % 2
+            local row = (i <= 2) and 1 or 0 -- top row for 1,2; bottom for 3,4
+            render.set_viewport(col * vw, row * vh, vw, vh)
+            render.set_view(vmath.matrix4_look_at(v.pos, v.target, vmath.vector3(0, 1, 0)))
+            render.set_projection(vmath.matrix4_perspective(v.fov, vw / vh, 1.5, 3200))
+            render.draw(self.world)
+        end
+    elseif n > 0 then
+        local vw = math.floor(ww / n)
         for i = 1, n do
             local v = views[i]
             render.set_viewport((i - 1) * vw, 0, vw, wh)

@@ -194,16 +194,17 @@ local function build_menu(self)
 
     -- on/off setting row
     local function setting(y, label, on, act)
-        local base = img(self, 340, y, 596, 44, "btn", { 0.07, 0.10, 0.15, 0.95 })
-        txt(self, 58, y, label, 0.46, C_WHITE, gui.PIVOT_W)
-        txt(self, 620, y, on and "AÇIK" or "KAPALI", 0.42, on and { 0.42, 0.92, 0.55 } or { 0.60, 0.66, 0.78 }, gui.PIVOT_E)
+        local base = img(self, 340, y, 596, 38, "btn", { 0.07, 0.10, 0.15, 0.95 })
+        txt(self, 58, y, label, 0.44, C_WHITE, gui.PIVOT_W)
+        txt(self, 620, y, on and "AÇIK" or "KAPALI", 0.40, on and { 0.42, 0.92, 0.55 } or { 0.60, 0.66, 0.78 }, gui.PIVOT_E)
         ui_button(self, base, act)
     end
 
     -- player count
     txt(self, 40, 556, "OYUNCU SAYISI", 0.46, C_GRAY, gui.PIVOT_W)
-    seg(114, 512, 148, 44, "TEK KİŞİ", sel.p == 1, { "p", 1 })
-    seg(272, 512, 148, 44, "İKİ KİŞİ", sel.p == 2, { "p", 2 })
+    seg(90, 512, 120, 44, "TEK", sel.p == 1, { "p", 1 })
+    seg(220, 512, 120, 44, "2 KİŞİ", sel.p == 2, { "p", 2 })
+    seg(350, 512, 120, 44, "4 KİŞİ", sel.p == 4, { "p", 4 })
 
     -- maps
     local mapset = (sel.drift == 1) and config.DRIFT_MAPS or config.MAPS
@@ -256,26 +257,29 @@ local function build_menu(self)
         end
     elseif sel.p == 2 then
         txt(self, 392, 254, "2 OYUNCU  ·  BÖLÜNMÜŞ EKRAN", 0.42, C_DIM, gui.PIVOT_W)
+    elseif sel.p == 4 then
+        txt(self, 392, 254, "4 OYUNCU  ·  2 KAMERA  ·  GAZ MİNİ OYUNU", 0.42, C_DIM, gui.PIVOT_W)
     else
         txt(self, 392, 254, "BOTLAR KAPALI", 0.42, C_DIM, gui.PIVOT_W)
     end
 
     -- settings
-    local sy0 = 196
-    local sdy = 37
+    local sy0 = 200
+    local sdy = 34
     setting(sy0, "DRİFT MODU", sel.drift == 1, { "drift" })
     setting(sy0 - sdy, "BOTLAR", sel.nobot ~= 1, { "nobot" })
     setting(sy0 - sdy * 2, "MODİFİKASYON", sel.mod == 1, { "mod" })
     if sel.drift ~= 1 then
         setting(sy0 - sdy * 3, "ENGELLER", sel.obs == 1, { "obs" })
     else
-        local base = img(self, 340, sy0 - sdy * 3, 596, 44, "btn", { 0.07, 0.10, 0.15, 0.60 })
-        txt(self, 58, sy0 - sdy * 3, "ENGELLER", 0.46, C_DIM, gui.PIVOT_W)
-        txt(self, 620, sy0 - sdy * 3, "DRİFTTE YOK", 0.42, C_DIM, gui.PIVOT_E)
+        local base = img(self, 340, sy0 - sdy * 3, 596, 38, "btn", { 0.07, 0.10, 0.15, 0.60 })
+        txt(self, 58, sy0 - sdy * 3, "ENGELLER", 0.44, C_DIM, gui.PIVOT_W)
+        txt(self, 620, sy0 - sdy * 3, "DRİFTTE YOK", 0.40, C_DIM, gui.PIVOT_E)
     end
     setting(sy0 - sdy * 4, "SES EFEKTLERİ", sel.sfx == 1, { "sfx" })
+    setting(sy0 - sdy * 5, "GRAFİK: YÜKSEK", sel.hq == 1, { "hq" })
 
-    txt(self, 40, 14, "DOKUNMATİK KONTROL   ·   DURAKLAT: ÜST ORTA   ·   NİTRO: ALT ORTA", 0.40, C_GRAY, gui.PIVOT_W)
+    txt(self, 40, 8, "DOKUNMATİK KONTROL   ·   DURAKLAT: ÜST ORTA   ·   NİTRO: ALT ORTA", 0.36, C_GRAY, gui.PIVOT_W)
 
     ---------------------------------------------------------------------------
     -- right side: live map preview + start buttons
@@ -301,7 +305,7 @@ local function build_cars(self, player)
     end
     self.car_page = player
     box(self, 640, 360, VW, VH, { 0.02, 0.03, 0.06, 0.72 })
-    txt(self, 40, 668, (player == 1 and "1. OYUNCU ARABASI" or "2. OYUNCU ARABASI"), 1.05, C_ORANGE, gui.PIVOT_W)
+    txt(self, 40, 668, player .. ". OYUNCU ARABASI", 1.05, C_ORANGE, gui.PIVOT_W)
     txt(self, 42, 628, "Araç ve renk seç  ·  " .. config.MAPS[sel.m].name, 0.46, C_GRAY, gui.PIVOT_W)
 
     for i = 1, #config.CARS do
@@ -357,11 +361,22 @@ local function build_cars(self, player)
     ui_button(self, img(self, 125, 80, 170, 56, "btn", { 0.09, 0.12, 0.18, 0.96 }), { "page", 1 })
     txt(self, 125, 80, "<  GERİ", 0.50, C_WHITE)
 
-    if sel.p == 2 then
-        local switch = (player == 1) and "2. OYUNCU  >" or "<  1. OYUNCU"
-        ui_button(self, img(self, 360, 80, 260, 58, "btn", { 0.10, 0.14, 0.21, 0.96 }),
-            { "page", player == 1 and 3 or 2 })
-        txt(self, 360, 80, switch, 0.50, C_WHITE)
+    if sel.p >= 2 then
+        local prev = player - 1
+        if prev < 1 then prev = sel.p end
+        local nxt = player + 1
+        if nxt > sel.p then nxt = 1 end
+        local function car_page(pn)
+            if pn == 1 then return 2 end
+            if pn == 2 then return 3 end
+            if pn == 3 then return 5 end
+            return 6
+        end
+        ui_button(self, img(self, 290, 80, 120, 58, "btn", { 0.10, 0.14, 0.21, 0.96 }), { "page", car_page(prev) })
+        txt(self, 290, 80, "< P" .. prev, 0.46, C_WHITE)
+        txt(self, 360, 80, "P" .. player .. "/" .. sel.p, 0.44, C_DIM)
+        ui_button(self, img(self, 430, 80, 120, 58, "btn", { 0.10, 0.14, 0.21, 0.96 }), { "page", car_page(nxt) })
+        txt(self, 430, 80, "P" .. nxt .. " >", 0.46, C_WHITE)
     else
         txt(self, 360, 80, "TEK OYUNCU", 0.44, C_DIM)
     end
@@ -387,7 +402,8 @@ local function build_track(self)
     if not self.race or not self.race.m then
         return
     end
-    local map = config.MAPS[self.race.m]
+    local mapset = self.race.drift and config.DRIFT_MAPS or config.MAPS
+    local map = mapset[self.race.m]
     if not map then
         return
     end
@@ -404,10 +420,129 @@ local function build_hud(self)
     clear_ui(self)
     self.mode = "race"
     local p = self.race.p or 1
-    self.halfw = VW / p
+    self.halfw = (p == 4) and (VW / 2) or (VW / p)
 
-    if p == 2 then
+    if p == 2 or p == 4 then
         box(self, VW / 2, VH / 2, 5, VH, { 1, 1, 1, 0.85 })
+    end
+
+    if p == 4 then
+        build_track(self)
+        for k = 1, 4 do
+            local half = (k <= 2) and 0 or 1 -- 0 left, 1 right
+            local in_half = ((k - 1) % 2) + 1 -- 1 top, 2 bottom within half
+            local x0 = half * (VW / 2)
+            local hw = VW / 2
+            local topy = (in_half == 1) and (VH - 22) or (VH / 2 - 22)
+            local panel = {}
+            panel.x0 = x0
+            panel.halfw = hw
+            panel.mg = true
+            box(self, x0 + 8, topy - 14, 250, 52, { 0.02, 0.03, 0.05, 0.50 }, gui.PIVOT_W)
+            panel.info = txt(self, x0 + 14, topy - 2, "OYUNCU " .. k, 0.42, C_WHITE, gui.PIVOT_W)
+            panel.lap = txt(self, x0 + 14, topy - 24, "", 0.38, C_GRAY, gui.PIVOT_W)
+
+            panel.speed = txt(self, x0 + hw - 76, topy - 8, "0", 0.85, C_WHITE, gui.PIVOT_E)
+            txt(self, x0 + hw - 70, topy - 10, "KM/H", 0.32, C_GRAY, gui.PIVOT_W)
+            local ngw = 120
+            box(self, x0 + hw - 10 - ngw, topy - 32, ngw, 10, { 0, 0, 0, 0.55 }, gui.PIVOT_W)
+            panel.nitrow = ngw - 4
+            panel.nitroh = 6
+            panel.nitro = box(self, x0 + hw - 10 - ngw + 2, topy - 32, panel.nitrow, 6, { 0.22, 0.74, 0.97, 1 }, gui.PIVOT_W)
+            panel.warn = txt(self, x0 + hw / 2, (in_half == 1) and (VH / 2 + 50) or 50, "", 0.50, C_WHITE)
+            panel.cd = txt(self, x0 + hw / 2, VH / 2, "", 2.0, C_ORANGE)
+
+            -- gas minigame bar
+            local gx = x0 + hw - 22
+            local gy = (in_half == 1) and (VH - 150) or (VH / 2 - 150)
+            box(self, gx, gy, 18, 110, { 0, 0, 0, 0.55 })
+            panel.gbar_bg = true
+            panel.gbar = box(self, gx, gy - 53, 14, 0, { 0.30, 0.90, 0.40, 0.95 }, gui.PIVOT_S)
+            panel.gbar_maxh = 106
+            panel.gtxt = txt(self, gx, gy + 62, "", 0.30, C_WHITE)
+
+            if in_half == 1 then
+                local ms = 100
+                local mx = x0 + hw - ms / 2 - 10
+                local my = VH - ms / 2 - 10
+                img(self, mx, my, ms + 8, ms + 8, "rrect", { 0.01, 0.02, 0.04, 0.92 })
+                img(self, mx, my, ms, ms, "rrect", { 0.045, 0.060, 0.090, 1 })
+                panel.mini = { x = mx, y = my, s = ms }
+                panel.cardots = {}
+                if self.track_pts then
+                    local td = self.track_pts
+                    local scale = (ms * 0.80) / td.size
+                    for i = 1, #td.pts, 2 do
+                        local pt = td.pts[i]
+                        img(self, mx + (pt.x - td.cx) * scale, my + (pt.z - td.cz) * scale, 7.0, 7.0, "circle", { 0.22, 0.28, 0.36, 1 })
+                    end
+                end
+                for i = 1, 8 do
+                    local ring = img(self, mx, my, 9, 9, "circle", { 0.02, 0.03, 0.05, 0.95 })
+                    local dot = img(self, mx, my, 6, 6, "circle", { 1, 1, 1, 1 })
+                    panel.cardots[i] = { ring = ring, dot = dot }
+                end
+            else
+                panel.mini = nil
+                panel.cardots = nil
+            end
+
+            self.panels[k] = panel
+        end
+
+        local pax = VW / 2
+        local pay = VH - 16
+        ui_button(self, img(self, pax, pay, 92, 30, "btn", { 0.04, 0.05, 0.08, 0.92 }), { "pause" })
+        txt(self, pax, pay, "DURAKLAT", 0.34, C_WHITE)
+
+        -- 4P touch controls: one compact cluster per player quarter
+        self.padui = self.padui or {}
+        local function reg(key, ui, node)
+            self.padui[key] = ui
+            local pad = self.druid:new(touch_pad, node, {
+                press = function()
+                    set_pad_active(self, key, true)
+                    hud_post("touch", { key = key, value = true })
+                end,
+                release = function()
+                    set_pad_active(self, key, false)
+                    hud_post("touch", { key = key, value = false })
+                end,
+            })
+            self.druid_comps[#self.druid_comps + 1] = pad
+        end
+        local qw = VW / 4
+        for k = 1, 4 do
+            local qx0 = (k - 1) * qw
+            local cx = qx0 + qw / 2
+            local py = 52
+            local pd = 52
+            local pw2 = 58
+            local ph2 = 52
+            local acc_l = { 0.55, 0.78, 1.00 }
+            local function steer(x, name, key, acc)
+                local base = img(self, x, py, pd, pd, "circle", { 0.03, 0.05, 0.08, 0.60 })
+                local ring = img(self, x, py, pd - 6, pd - 6, "ring", { 1, 1, 1, 0.20 })
+                local chev = img(self, x, py, 24, 24, name, { 1, 1, 1, 0.90 })
+                reg(key, { base = base, ring = ring, icon = chev, glow = base, acc = acc, round = true }, base)
+            end
+            local function pedal(x, label, key, acc)
+                local base = img(self, x, py, pw2, ph2, "rrect", { 0.03, 0.05, 0.08, 0.62 })
+                local bar = img(self, x, py - ph2 / 2 + 8, pw2 - 20, 4, "pill", { acc[1], acc[2], acc[3], 0.90 })
+                local lab = txt(self, x, py + 2, label, 0.36, { 1, 1, 1, 0.96 })
+                reg(key, { base = base, hi = base, bar = bar, lab = lab, glow = base, acc = acc }, base)
+            end
+            steer(qx0 + 34, "chev_l", "p" .. k .. "_left", acc_l)
+            steer(qx0 + 90, "chev_r", "p" .. k .. "_right", acc_l)
+            pedal(qx0 + qw - 96, "FREN", "p" .. k .. "_brake", { 1.00, 0.38, 0.34 })
+            pedal(qx0 + qw - 34, "GAZ", "p" .. k .. "_gas", { 0.36, 0.90, 0.48 })
+            local nx = cx
+            local ny = 96
+            local nbase = img(self, nx, ny, 70, 28, "pill", { 0.03, 0.05, 0.08, 0.62 })
+            local nlab = txt(self, nx, ny, "NITRO", 0.30, { 0.70, 0.90, 1.00, 0.96 })
+            reg("p" .. k .. "_nitro", { base = nbase, icon = nlab, lab = nlab, glow = nbase, acc = { 0.24, 0.76, 0.98 } }, nbase)
+        end
+        return
     end
 
     for k = 1, p do
@@ -610,7 +745,16 @@ local function update_hud(self, msg)
                 gui.set_text(panel.lap, "TUR " .. h.lap .. "/" .. h.laps .. "  ·  " .. h.place .. "/" .. h.total .. ". SIRA")
             end
             gui.set_text(panel.speed, tostring(h.speed))
-            gui.set_size(panel.nitro, vmath.vector3(panel.nitrow * math.max(0, math.min(1, h.nitro / 100)) * self.sx, 10 * self.sy, 1))
+            local nh = panel.nitroh or 10
+            gui.set_size(panel.nitro, vmath.vector3(panel.nitrow * math.max(0, math.min(1, h.nitro / 100)) * self.sx, nh * self.sy, 1))
+            if panel.gbar then
+                local gh = (panel.gbar_maxh or 106) * math.max(0, math.min(1, h.gbar or 0))
+                gui.set_size(panel.gbar, vmath.vector3(14 * self.sx, gh * self.sy, 1))
+                gui.set_color(panel.gbar, h.gactive and vmath.vector4(0.30, 0.95, 0.40, 0.95) or vmath.vector4(0.95, 0.72, 0.20, 0.95))
+            end
+            if panel.gtxt then
+                gui.set_text(panel.gtxt, h.gtx or "")
+            end
             if h.warn then
                 gui.set_text(panel.warn, h.warn)
                 gui.set_color(panel.warn, h.warn_kind == "bad" and vmath.vector4(1, 0.25, 0.25, 1) or vmath.vector4(1, 0.62, 0.11, 1))
@@ -633,19 +777,21 @@ local function update_hud(self, msg)
         local td = self.track_pts
         for k = 1, #self.panels do
             local panel = self.panels[k]
-            local scale = (panel.mini.s * 0.80) / td.size
-            for i = 1, 8 do
-                local node = panel.cardots[i]
-                local c = cars[i]
-                if c then
-                    local px = (panel.mini.x + (c.x - td.cx) * scale) * self.sx
-                    local py = (panel.mini.y + (c.z - td.cz) * scale) * self.sy
-                    gui.set_position(node.ring, vmath.vector3(px, py, 0))
-                    gui.set_position(node.dot, vmath.vector3(px, py, 0))
-                    gui.set_color(node.dot, vmath.vector4(c.col[1], c.col[2], c.col[3], 1))
-                else
-                    gui.set_position(node.ring, vmath.vector3(-200, -200, 0))
-                    gui.set_position(node.dot, vmath.vector3(-200, -200, 0))
+            if panel.mini and panel.cardots then
+                local scale = (panel.mini.s * 0.80) / td.size
+                for i = 1, 8 do
+                    local node = panel.cardots[i]
+                    local c = cars[i]
+                    if c then
+                        local px = (panel.mini.x + (c.x - td.cx) * scale) * self.sx
+                        local py = (panel.mini.y + (c.z - td.cz) * scale) * self.sy
+                        gui.set_position(node.ring, vmath.vector3(px, py, 0))
+                        gui.set_position(node.dot, vmath.vector3(px, py, 0))
+                        gui.set_color(node.dot, vmath.vector4(c.col[1], c.col[2], c.col[3], 1))
+                    else
+                        gui.set_position(node.ring, vmath.vector3(-200, -200, 0))
+                        gui.set_position(node.dot, vmath.vector3(-200, -200, 0))
+                    end
                 end
             end
         end
@@ -765,7 +911,8 @@ build_mods = function(self, player)
     end
 
     -- bottom
-    ui_button(self, img(self, 160, 80, 220, 58, "btn", { 0.09, 0.12, 0.18, 0.96 }), { "page", player + 1 })
+    local car_pg = (player == 1) and 2 or (player == 2) and 3 or (player == 3) and 5 or 6
+    ui_button(self, img(self, 160, 80, 220, 58, "btn", { 0.09, 0.12, 0.18, 0.96 }), { "page", car_pg })
     txt(self, 160, 80, "<  ARACA DÖN", 0.50, C_WHITE)
 
     ui_button(self, img(self, 430, 80, 220, 58, "btn", { 0.20, 0.12, 0.12, 0.96 }), { "mod_reset", player })
@@ -872,10 +1019,18 @@ do_action = function(self, act)
     elseif a == "page" then
         if act[2] == 1 then
             build_menu(self)
+        elseif act[2] == 2 then
+            build_cars(self, 1)
+        elseif act[2] == 3 then
+            build_cars(self, 2)
         elseif act[2] == 4 then
             build_mods(self, act[3] or 1)
+        elseif act[2] == 5 then
+            build_cars(self, 3)
+        elseif act[2] == 6 then
+            build_cars(self, 4)
         else
-            build_cars(self, act[2] - 1)
+            build_menu(self)
         end
     elseif a == "car" then
         local player = act[2]
@@ -944,7 +1099,7 @@ function init(self)
     self.nodes = {}
     self.panels = {}
     self.pending = nil
-    self.sel = { p = 1, m = 1, c = { 1, 2 }, laps = 3, col = { nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
+    self.sel = { p = 1, m = 1, c = { 1, 2, 3, 4 }, laps = 3, col = { nil, nil, nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, hq = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
     self.best = {}
     self.mode = "loading"
     self.race = { p = 1 }

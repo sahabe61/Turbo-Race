@@ -1,6 +1,6 @@
 script: "/game/hud.gui_script"
 material: "/builtins/materials/gui.material"
-max_nodes: 1024
+max_nodes: 4096
 adjust_reference: ADJUST_REFERENCE_PARENT
 background_color {
   x: 0.0

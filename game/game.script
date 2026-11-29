@@ -596,6 +596,7 @@ local function spawn_car(self, ci, col, bot, slot)
         fin = false, ft = 0, nt = 100, nb = false, zn = nil, sl = 0,
         x = x, z = z, t = 0, dp = 0,
         inp = { t = false, b = false, s = 0, n = false },
+        gbar = 0, gb = 0, gf = 0, gtx = "", gp = false, rb = 1,
     }
     self.cars[#self.cars + 1] = car
     if not bot then
@@ -674,24 +675,24 @@ local function start_race(self)
         make_zones(self, map)
     end
 
-    local p = self.sel.p
-    local col1 = self.sel.col[1] or config.CARS[self.sel.c[1]].col
-    local col2 = self.sel.col[2] or config.CARS[self.sel.c[2]].col
-
-    spawn_car(self, self.sel.c[1], col1, false, 1)
-    if p == 2 then
-        spawn_car(self, self.sel.c[2], col2, false, 2)
-    else
-        if self.sel.nobot ~= 1 then
-            local bi = math.random(1, #config.CARS)
-            spawn_car(self, bi, config.CARS[bi].col, true, 2)
-        end
+    local p = self.sel.p or 1
+    for i = 1, p do
+        local ci = self.sel.c[i] or ((i - 1) % #config.CARS + 1)
+        local col = self.sel.col[i] or config.CARS[ci].col
+        spawn_car(self, ci, col, false, i)
     end
     if self.sel.nobot ~= 1 then
-        local start_slot = 3
+        local start_slot = p + 1
+        if p == 1 then
+            start_slot = 2
+        end
         for slot = start_slot, 8 do
-            local bi = math.random(1, #config.CARS)
-            spawn_car(self, bi, config.CARS[bi].col, true, slot)
+            if slot <= p then
+                -- human slot already spawned
+            else
+                local bi = math.random(1, #config.CARS)
+                spawn_car(self, bi, config.CARS[bi].col, true, slot)
+            end
         end
     end
 
@@ -702,6 +703,7 @@ local function start_race(self)
     self.gt = 0
     self.end_timer = 0
     self.race_over = false
+    self.mg = (self.sel.p == 4)
 
     msg.post("@render:", "sky", { color = vmath.vector4(map.sky[1], map.sky[2], map.sky[3], 1) })
 
@@ -734,7 +736,7 @@ end
 
 function init(self)
     msg.post(".", "acquire_input_focus")
-    self.sel = { p = 1, m = 1, c = { 1, 2 }, laps = 3, col = { nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
+    self.sel = { p = 1, m = 1, c = { 1, 2, 3, 4 }, laps = 3, col = { nil, nil, nil, nil }, obs = 1, bd = 2, mus = 1, sfx = 1, eng = 1, hq = 1, mod = 1, nobot = 0, drift = 0, dur = 120, up = { {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0}, {0,0,0,0,0,0,0} } }
     self.act = {}
     self.touch = {}
     self.mode = "menu"
@@ -772,17 +774,27 @@ local function read_input(self, car, k)
     local i = car.inp
     local a = self.act
     local tch = self.touch
-    local two = self.sel.p == 2
+    local p = self.sel.p or 1
     if k == 1 then
-        i.t = a.p1_gas or tch.p1_gas or (not two and a.p2_gas) or false
-        i.b = a.p1_brake or tch.p1_brake or (not two and a.p2_brake) or false
-        i.s = ((a.p1_left or tch.p1_left or (not two and a.p2_left)) and 1 or 0) - ((a.p1_right or tch.p1_right or (not two and a.p2_right)) and 1 or 0)
-        i.n = a.p1_nitro or tch.p1_nitro or (not two and a.p2_nitro) or false
-    else
+        i.t = a.p1_gas or tch.p1_gas or (p == 1 and a.p2_gas) or false
+        i.b = a.p1_brake or tch.p1_brake or (p == 1 and a.p2_brake) or false
+        i.s = ((a.p1_left or tch.p1_left or (p == 1 and a.p2_left)) and 1 or 0) - ((a.p1_right or tch.p1_right or (p == 1 and a.p2_right)) and 1 or 0)
+        i.n = a.p1_nitro or tch.p1_nitro or (p == 1 and a.p2_nitro) or false
+    elseif k == 2 then
         i.t = a.p2_gas or tch.p2_gas or false
         i.b = a.p2_brake or tch.p2_brake or false
         i.s = ((a.p2_left or tch.p2_left) and 1 or 0) - ((a.p2_right or tch.p2_right) and 1 or 0)
         i.n = a.p2_nitro or tch.p2_nitro or false
+    elseif k == 3 then
+        i.t = a.p3_gas or tch.p3_gas or false
+        i.b = a.p3_brake or tch.p3_brake or false
+        i.s = ((a.p3_left or tch.p3_left) and 1 or 0) - ((a.p3_right or tch.p3_right) and 1 or 0)
+        i.n = a.p3_nitro or tch.p3_nitro or false
+    elseif k == 4 then
+        i.t = a.p4_gas or tch.p4_gas or false
+        i.b = a.p4_brake or tch.p4_brake or false
+        i.s = ((a.p4_left or tch.p4_left) and 1 or 0) - ((a.p4_right or tch.p4_right) and 1 or 0)
+        i.n = a.p4_nitro or tch.p4_nitro or false
     end
 end
 
@@ -798,6 +810,16 @@ function on_input(self, action_id, action)
     elseif action_id == hash("p2_left") then self.act.p2_left = v > 0
     elseif action_id == hash("p2_right") then self.act.p2_right = v > 0
     elseif action_id == hash("p2_nitro") then self.act.p2_nitro = v > 0
+    elseif action_id == hash("p3_gas") then self.act.p3_gas = v > 0
+    elseif action_id == hash("p3_brake") then self.act.p3_brake = v > 0
+    elseif action_id == hash("p3_left") then self.act.p3_left = v > 0
+    elseif action_id == hash("p3_right") then self.act.p3_right = v > 0
+    elseif action_id == hash("p3_nitro") then self.act.p3_nitro = v > 0
+    elseif action_id == hash("p4_gas") then self.act.p4_gas = v > 0
+    elseif action_id == hash("p4_brake") then self.act.p4_brake = v > 0
+    elseif action_id == hash("p4_left") then self.act.p4_left = v > 0
+    elseif action_id == hash("p4_right") then self.act.p4_right = v > 0
+    elseif action_id == hash("p4_nitro") then self.act.p4_nitro = v > 0
     elseif action_id == hash("pause") then
         if action.pressed and (self.mode == "race" or self.mode == "paused") then
             self.mode = (self.mode == "race") and "paused" or "race"
@@ -818,13 +840,37 @@ end
 -- driving physics
 -------------------------------------------------------------------------------
 
+local function gasGame(self, c)
+    local g = c.inp.t
+    if g and not c.gp and self.cd <= 0 and not c.fin then
+        c.gbar = math.min(1, (c.gbar or 0) + 0.11)
+        c.v = c.v + 3.2
+        c.gf = self.gt + 0.4
+        c.gtx = "TIKLA!"
+        if c.gbar >= 1 then
+            c.gb = self.gt + 2.2
+            c.gbar = 0
+            c.gtx = "TURBO!"
+            c.gf = self.gt + 1.2
+            if self.sel.sfx == 1 then
+                sound.play("#s_nitro", { gain = 0.5, speed = 1.2 })
+            end
+        end
+    end
+    c.gp = g
+    if (c.gbar or 0) > 0 then
+        c.gbar = math.max(0, c.gbar - 0.0035)
+    end
+end
+
 local function step_car(self, c, dt, map)
     local st = c.st
     local i = c.inp
     local n = #self.S
     local nb = i.n and c.v > 3 and (c.nb and c.nt > 0 or c.nt > 15)
     local sl = c.sl > 0
-    local lim = (c.off and st.max * (0.4 + 0.5 * st.off) or st.max) * (c.zn == "rough" and st.rf or 1) * (nb and 1.35 or 1)
+    local mg_boost = (c.gb or 0) > self.gt
+    local lim = (c.off and st.max * (0.4 + 0.5 * st.off) or st.max) * (c.zn == "rough" and st.rf or 1) * (nb and 1.35 or 1) * (mg_boost and 1.12 or 1) * (c.rb or 1)
     c.nb = nb
     if nb then
         c.nt = math.max(0, c.nt - 40 * dt)
@@ -832,8 +878,15 @@ local function step_car(self, c, dt, map)
         c.nt = math.min(100, c.nt + (st.nr or 6) * dt)
     end
 
-    if i.t or nb then
-        c.v = c.v + st.acc * dt * (sl and (1 - 0.55 * st.oil) or 1) * (nb and 2.4 or 1)
+    local throttle = i.t
+    if self.mg and not c.bot then
+        throttle = i.t and mg_boost
+    end
+    if throttle or nb then
+        local boost = 1
+        if nb then boost = boost * 2.4 end
+        if mg_boost then boost = boost * (self.mg and 4.5 or 2.6) end
+        c.v = c.v + st.acc * dt * (sl and (1 - 0.55 * st.oil) or 1) * boost
     elseif i.b then
         c.v = c.v - (c.v > 0 and 60 or 15) * (st.brk or 1) * dt * (sl and (1 - 0.65 * st.oil) or 1)
     else
@@ -1104,17 +1157,42 @@ end
 
 local function update_cameras(self)
     self.views = {}
-    for k = 1, #self.humans do
-        local c = self.humans[k]
-        local d = ang_diff(c.h, c.ch)
-        c.ch = c.ch + d * math.min(1, 0.12)
-        local fx, fz = math.sin(c.ch), math.cos(c.ch)
-        local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
-        self.views[k] = {
-            pos = vmath.vector3(c.x - fx * 9.2 + (math.random() - 0.5) * rough, 4.6, c.z - fz * 9.2 + (math.random() - 0.5) * rough),
-            target = vmath.vector3(c.x + fx * 6, 1.5, c.z + fz * 6),
-            fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0)),
-        }
+    local p = self.sel.p or 1
+    if p == 4 and #self.humans >= 4 then
+        for pair = 1, 2 do
+            local pa = self.humans[pair * 2 - 1]
+            local pb = self.humans[pair * 2]
+            local c = pa
+            local pr = pb
+            if score(pb) > score(pa) then
+                c = pb
+                pr = pa
+            end
+            local d = ang_diff(c.h, c.ch)
+            c.ch = c.ch + d * math.min(1, 0.12)
+            local fx, fz = math.sin(c.ch), math.cos(c.ch)
+            local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
+            local sep = math.sqrt((pr.x - c.x) ^ 2 + (pr.z - c.z) ^ 2)
+            local ex = math.min(sep * 0.5, 45)
+            self.views[pair] = {
+                pos = vmath.vector3(c.x - fx * (9.2 + ex) + (math.random() - 0.5) * rough, 4.6 + ex * 0.6, c.z - fz * (9.2 + ex) + (math.random() - 0.5) * rough),
+                target = vmath.vector3(c.x + fx * (6 + ex), 1.5, c.z + fz * (6 + ex)),
+                fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0)),
+            }
+        end
+    else
+        for k = 1, #self.humans do
+            local c = self.humans[k]
+            local d = ang_diff(c.h, c.ch)
+            c.ch = c.ch + d * math.min(1, 0.12)
+            local fx, fz = math.sin(c.ch), math.cos(c.ch)
+            local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
+            self.views[k] = {
+                pos = vmath.vector3(c.x - fx * 9.2 + (math.random() - 0.5) * rough, 4.6, c.z - fz * 9.2 + (math.random() - 0.5) * rough),
+                target = vmath.vector3(c.x + fx * 6, 1.5, c.z + fz * 6),
+                fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0)),
+            }
+        end
     end
     msg.post("@render:", "views", { views = self.views })
 end
@@ -1163,6 +1241,9 @@ local function hud_update(self)
             warn_kind = warn_kind,
             fin = c.fin,
             dp = math.floor(c.dp or 0),
+            gbar = c.gbar or 0,
+            gtx = ((c.gf or 0) > self.gt) and (c.gtx or "") or "",
+            gactive = (c.gb or 0) > self.gt,
         }
     end
     msg.post("/hud#gui", "hud", {
@@ -1172,6 +1253,7 @@ local function hud_update(self)
         drift = self.sel.drift == 1,
         gt = self.gt,
         dur = self.sel.dur,
+        mg = self.mg,
     })
 end
 
@@ -1232,6 +1314,25 @@ function update(self, dt)
             self.gt = self.gt + dt
         end
 
+        if self.mg and running then
+            for q = 0, 1 do
+                local pa = self.humans[q * 2 + 1]
+                local pb = self.humans[q * 2 + 2]
+                if pa and pb then
+                    local sp = math.sqrt((pa.x - pb.x) ^ 2 + (pa.z - pb.z) ^ 2)
+                    if sp > 100 then
+                        local la = score(pa) >= score(pb) and pa or pb
+                        local tr = (la == pa) and pb or pa
+                        la.rb = 0.88
+                        tr.rb = 1.08
+                    else
+                        pa.rb = 1
+                        pb.rb = 1
+                    end
+                end
+            end
+        end
+
         for i = 1, #self.cars do
             local c = self.cars[i]
             if c.fin then
@@ -1250,6 +1351,9 @@ function update(self, dt)
                 ai(self, c, map)
             elseif not c.bot then
                 read_input(self, c, c.human)
+                if self.mg then
+                    gasGame(self, c)
+                end
             end
 
             if running or c.fin or self.cd > 0 then

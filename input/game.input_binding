@@ -79,3 +79,43 @@ touch_trigger {
   input: TOUCH_MULTI
   action: "touch_multi"
 }
+key_trigger {
+  input: KEY_I
+  action: "p3_gas"
+}
+key_trigger {
+  input: KEY_K
+  action: "p3_brake"
+}
+key_trigger {
+  input: KEY_J
+  action: "p3_left"
+}
+key_trigger {
+  input: KEY_L
+  action: "p3_right"
+}
+key_trigger {
+  input: KEY_U
+  action: "p3_nitro"
+}
+key_trigger {
+  input: KEY_KP_8
+  action: "p4_gas"
+}
+key_trigger {
+  input: KEY_KP_5
+  action: "p4_brake"
+}
+key_trigger {
+  input: KEY_KP_4
+  action: "p4_left"
+}
+key_trigger {
+  input: KEY_KP_6
+  action: "p4_right"
+}
+key_trigger {
+  input: KEY_KP_0
+  action: "p4_nitro"
+}
