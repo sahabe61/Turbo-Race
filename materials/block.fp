@@ -12,9 +12,22 @@ uniform fs_uniforms
 
 void main()
 {
-    vec3 ambient = vec3(0.42);
+    vec3 n = normalize(var_normal);
     vec3 light_dir = normalize(vec3(0.45, 0.85, 0.35));
-    float diff = max(dot(normalize(var_normal), light_dir), 0.0);
-    float l = clamp(diff * 0.75 + 0.42, 0.0, 1.0);
-    out_fragColor = vec4(tint.rgb * l, tint.w);
+    vec3 view_dir = normalize(-var_position.xyz);
+
+    float diff = max(dot(n, light_dir), 0.0);
+    float hemi = 0.55 + 0.45 * n.y;
+    float back = max(dot(n, normalize(vec3(-0.35, 0.25, -0.55))), 0.0) * 0.12;
+    vec3 half_dir = normalize(light_dir + view_dir);
+    float spec = pow(max(dot(n, half_dir), 0.0), 48.0) * 0.22;
+
+    vec3 col = tint.rgb * (0.28 + hemi * 0.28 + diff * 0.62 + back) + vec3(1.0, 0.98, 0.95) * spec;
+
+    float dist = length(var_position.xyz);
+    float fog = smoothstep(320.0, 1600.0, dist);
+    vec3 fog_col = vec3(0.40, 0.45, 0.55);
+    col = mix(col, fog_col, fog * 0.30);
+
+    out_fragColor = vec4(col, tint.w);
 }

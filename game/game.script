@@ -11,6 +11,7 @@ local COL_GLASS = { 0.55, 0.75, 0.92 }
 local COL_BLACK = { 0.06, 0.06, 0.07 }
 local COL_HL = { 1.00, 0.95, 0.60 }
 local COL_TL = { 1.00, 0.16, 0.16 }
+local COL_RIM = { 0.78, 0.80, 0.86 }
 
 local function round_(x)
     return math.floor(x + 0.5)
@@ -371,7 +372,9 @@ local function build_world(self, map)
         local dx, dz = b[1] - a[1], b[2] - a[2]
         local len = math.sqrt(dx * dx + dz * dz)
         if len > 0.01 then
-            tile(self, (a[1] + b[1]) * 0.5, 0.05, (a[2] + b[2]) * 0.5, math.atan2(dx, dz), TW, 0.5, len + 1.4, map.rd)
+            local v = 0.97 + math.random() * 0.06
+            local rd = map.rd
+            tile(self, (a[1] + b[1]) * 0.5, 0.05, (a[2] + b[2]) * 0.5, math.atan2(dx, dz), TW, 0.5, len + 1.4, { rd[1] * v, rd[2] * v, rd[3] * v })
         end
     end
 
@@ -383,6 +386,24 @@ local function build_world(self, map)
         local len = math.sqrt(dx * dx + dz * dz)
         if len > 0.01 then
             tile(self, a[1], 0.34, a[2], math.atan2(dx, dz), 0.45, 0.06, 3.2, cl)
+        end
+    end
+
+    -- kenar çizgileri
+    local el = { cl[1] * 0.9, cl[2] * 0.9, cl[3] * 0.9 }
+    for i = 1, n, 4 do
+        local a = S[i]
+        local b = S[wrapi(i + 4, n)]
+        local dx, dz = b[1] - a[1], b[2] - a[2]
+        local len = math.sqrt(dx * dx + dz * dz)
+        if len > 0.01 then
+            local yaw = math.atan2(dx, dz)
+            local nx, nz = math.cos(yaw), -math.sin(yaw)
+            local mx, mz = (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5
+            local ex = nx * (WB - 1.2)
+            local ez = nz * (WB - 1.2)
+            tile(self, mx + ex, 0.33, mz + ez, yaw, 0.28, 0.05, len + 0.8, el)
+            tile(self, mx - ex, 0.33, mz - ez, yaw, 0.28, 0.05, len + 0.8, el)
         end
     end
 
@@ -401,12 +422,24 @@ local function build_world(self, map)
         end
     end
 
-    -- start/finish line
+    -- start/finish line (dama)
     local s0 = S[1]
     local s1 = S[wrapi(2, n)]
     local yaw0 = math.atan2(s1[1] - s0[1], s1[2] - s0[2])
-    tile(self, s0[1], 0.33, s0[2], yaw0, TW, 0.12, 2.0, { 1.0, 1.0, 1.0 })
-    tile(self, s0[1], 0.34, s0[2] + 0.9, yaw0, TW, 0.12, 0.7, { 0.08, 0.08, 0.08 })
+    local nx0, nz0 = math.cos(yaw0), -math.sin(yaw0)
+    local fx0, fz0 = math.sin(yaw0), math.cos(yaw0)
+    local cols = 10
+    local rows = 2
+    local cw = TW / cols
+    for r = 0, rows - 1 do
+        for c = 0, cols - 1 do
+            local white = ((r + c) % 2 == 0)
+            local colr = white and { 0.95, 0.95, 0.95 } or { 0.12, 0.12, 0.12 }
+            local lat = (c - (cols - 1) * 0.5) * cw
+            local fwd = (r - (rows - 1) * 0.5) * 1.0
+            tile(self, s0[1] + nx0 * lat + fx0 * fwd, 0.34, s0[2] + nz0 * lat + fz0 * fwd, yaw0, cw * 0.95, 0.12, 0.95, colr)
+        end
+    end
 
     scatter(self, map)
     roadside(self, map)
@@ -526,20 +559,40 @@ local function set_tint(id, comp, col)
 end
 
 local CAR_PARTS = {
-    { 0.00, 0.62, 0.00, 1.95, 0.50, 4.30, 1 },
-    { 0.00, 1.12, -0.28, 1.50, 0.55, 1.85, 2 },
-    { 0.00, 1.43, -0.28, 1.35, 0.09, 1.70, 1 },
-    { 0.00, 0.50, 2.20, 2.05, 0.24, 0.35, 3 },
-    { 0.00, 0.50, -2.20, 2.05, 0.24, 0.35, 3 },
-    { 0.62, 0.74, 2.16, 0.42, 0.16, 0.12, 4 },
-    { -0.62, 0.74, 2.16, 0.42, 0.16, 0.12, 4 },
-    { 0.62, 0.74, -2.16, 0.42, 0.16, 0.12, 5 },
-    { -0.62, 0.74, -2.16, 0.42, 0.16, 0.12, 5 },
+    -- gövde
+    { 0.00, 0.58, 0.00, 1.95, 0.46, 4.35, 1 },
+    { 0.00, 0.82, 0.10, 1.85, 0.20, 3.70, 1 },
+    -- kabin / cam
+    { 0.00, 1.08, -0.25, 1.45, 0.52, 1.75, 2 },
+    { 0.00, 1.36, -0.25, 1.30, 0.10, 1.60, 1 },
+    { 0.00, 1.08, 0.72, 1.42, 0.46, 0.16, 2 },
+    { 0.00, 1.06, -1.18, 1.42, 0.42, 0.14, 2 },
+    -- kaput / bagaj
+    { 0.00, 0.90, 1.55, 1.72, 0.14, 1.10, 1 },
+    { 0.00, 0.88, -1.55, 1.72, 0.14, 1.10, 1 },
+    -- tamponlar / etekler
+    { 0.00, 0.46, 2.20, 2.06, 0.22, 0.34, 3 },
+    { 0.00, 0.46, -2.20, 2.06, 0.22, 0.34, 3 },
+    { 0.98, 0.44, 0.00, 0.10, 0.16, 3.10, 3 },
+    { -0.98, 0.44, 0.00, 0.10, 0.16, 3.10, 3 },
+    -- farlar / stoplar
+    { 0.62, 0.70, 2.18, 0.42, 0.16, 0.10, 4 },
+    { -0.62, 0.70, 2.18, 0.42, 0.16, 0.10, 4 },
+    { 0.62, 0.70, -2.18, 0.42, 0.16, 0.10, 5 },
+    { -0.62, 0.70, -2.18, 0.42, 0.16, 0.10, 5 },
+    -- spoiler
+    { 0.00, 1.18, -2.02, 1.72, 0.08, 0.38, 3 },
+    { 0.55, 1.00, -2.02, 0.10, 0.34, 0.18, 3 },
+    { -0.55, 1.00, -2.02, 0.10, 0.34, 0.18, 3 },
+    -- tekerlekler + jantlar
     { 1.00, 0.34, 1.40, 0.34, 0.68, 0.68, 6 },
     { -1.00, 0.34, 1.40, 0.34, 0.68, 0.68, 6 },
     { 1.00, 0.34, -1.40, 0.34, 0.68, 0.68, 6 },
     { -1.00, 0.34, -1.40, 0.34, 0.68, 0.68, 6 },
-    { 0.00, 1.12, 1.95, 1.70, 0.09, 0.42, 1 },
+    { 1.08, 0.34, 1.40, 0.10, 0.34, 0.34, 7 },
+    { -1.08, 0.34, 1.40, 0.10, 0.34, 0.34, 7 },
+    { 1.08, 0.34, -1.40, 0.10, 0.34, 0.34, 7 },
+    { -1.08, 0.34, -1.40, 0.10, 0.34, 0.34, 7 },
 }
 
 -- creates the car root plus its parented tile parts
@@ -549,7 +602,7 @@ local function make_car(self, x, y, z, h, col)
         return nil
     end
     local ch, sh = math.cos(h), math.sin(h)
-    local cc = { col, COL_GLASS, COL_DARK, COL_HL, COL_TL, COL_BLACK }
+    local cc = { col, COL_GLASS, COL_DARK, COL_HL, COL_TL, COL_BLACK, COL_RIM }
     for i = 1, #CAR_PARTS do
         local p = CAR_PARTS[i]
         local wx = x + p[1] * ch + p[3] * sh
