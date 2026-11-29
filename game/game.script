@@ -817,6 +817,7 @@ function init(self)
     self.obstacles = {}
     self.zones = {}
     self.views = {}
+    self._views_n = nil
     self.menu_t = 0
     self.menu_map = 0
     self.best = sys.load(sys.get_save_file("turbo_yaris", "best"))
@@ -1215,23 +1216,31 @@ local function score(c)
     return c.lap * N + c.idx
 end
 
+local function cmp_score(a, b)
+    return score(a) > score(b)
+end
+
+local function cmp_drift(a, b)
+    local ad = a.dp or 0
+    local bd = b.dp or 0
+    if ad ~= bd then return ad > bd end
+    return score(a) > score(b)
+end
+
 local function standings(self)
-    local order = {}
-    for i = 1, #self.cars do
+    local order = self._order
+    if not order then
+        order = {}
+        self._order = order
+    end
+    local n = #self.cars
+    for i = 1, n do
         order[i] = self.cars[i]
     end
-    if self.sel.drift == 1 then
-        table.sort(order, function(a, b)
-            local ad = a.dp or 0
-            local bd = b.dp or 0
-            if ad ~= bd then return ad > bd end
-            return score(a) > score(b)
-        end)
-    else
-        table.sort(order, function(a, b)
-            return score(a) > score(b)
-        end)
+    for i = n + 1, #order do
+        order[i] = nil
     end
+    table.sort(order, self.sel.drift == 1 and cmp_drift or cmp_score)
     return order
 end
 
@@ -1240,9 +1249,15 @@ end
 -------------------------------------------------------------------------------
 
 local function update_cameras(self)
-    self.views = {}
+    local views = self.views
+    if not views then
+        views = {}
+        self.views = views
+    end
     local p = self.sel.p or 1
+    local n = 0
     if p == 4 and #self.humans >= 4 then
+        n = 2
         for pair = 1, 2 do
             local pa = self.humans[pair * 2 - 1]
             local pb = self.humans[pair * 2]
@@ -1258,46 +1273,72 @@ local function update_cameras(self)
             local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
             local sep = math.sqrt((pr.x - c.x) ^ 2 + (pr.z - c.z) ^ 2)
             local ex = math.min(sep * 0.5, 45)
-            self.views[pair] = {
-                pos = vmath.vector3(c.x - fx * (9.2 + ex) + (math.random() - 0.5) * rough, 4.6 + ex * 0.6, c.z - fz * (9.2 + ex) + (math.random() - 0.5) * rough),
-                target = vmath.vector3(c.x + fx * (6 + ex), 1.5, c.z + fz * (6 + ex)),
-                fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0)),
-            }
+            local v = views[pair]
+            if not v then v = {}; views[pair] = v end
+            v.pos = vmath.vector3(c.x - fx * (9.2 + ex) + (math.random() - 0.5) * rough, 4.6 + ex * 0.6, c.z - fz * (9.2 + ex) + (math.random() - 0.5) * rough)
+            v.target = vmath.vector3(c.x + fx * (6 + ex), 1.5, c.z + fz * (6 + ex))
+            v.fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0))
         end
     else
-        for k = 1, #self.humans do
+        n = #self.humans
+        for k = 1, n do
             local c = self.humans[k]
             local d = ang_diff(c.h, c.ch)
             c.ch = c.ch + d * math.min(1, 0.12)
             local fx, fz = math.sin(c.ch), math.cos(c.ch)
             local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
-            self.views[k] = {
-                pos = vmath.vector3(c.x - fx * 9.2 + (math.random() - 0.5) * rough, 4.6, c.z - fz * 9.2 + (math.random() - 0.5) * rough),
-                target = vmath.vector3(c.x + fx * 6, 1.5, c.z + fz * 6),
-                fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0)),
-            }
+            local v = views[k]
+            if not v then v = {}; views[k] = v end
+            v.pos = vmath.vector3(c.x - fx * 9.2 + (math.random() - 0.5) * rough, 4.6, c.z - fz * 9.2 + (math.random() - 0.5) * rough)
+            v.target = vmath.vector3(c.x + fx * 6, 1.5, c.z + fz * 6)
+            v.fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0))
         end
     end
-    msg.post("@render:", "views", { views = self.views })
+    for i = n + 1, #views do
+        views[i] = nil
+    end
+    if self._views_n ~= n then
+        self._views_n = n
+        msg.post("@render:", "views", { views = views })
+    end
 end
 
 local function hud_update(self)
-    local cars = {}
-    for i = 1, #self.cars do
+    local cars = self._hud_cars
+    if not cars then cars = {}; self._hud_cars = cars end
+    local cn = #self.cars
+    for i = 1, cn do
         local c = self.cars[i]
-        cars[i] = { x = c.x, z = c.z, col = c.col }
+        local e = cars[i]
+        if not e then e = {}; cars[i] = e end
+        e.x = c.x
+        e.z = c.z
+        e.col = c.col
     end
+    for i = cn + 1, #cars do cars[i] = nil end
+
     local order = standings(self)
-    local place = {}
+    local place = self._hud_place
+    if not place then place = {}; self._hud_place = place end
+    for k in pairs(place) do place[k] = nil end
     for i = 1, #order do
         place[order[i]] = i
     end
-    local humans = {}
-    for k = 1, #self.humans do
+
+    local humans = self._hud_humans
+    if not humans then humans = {}; self._hud_humans = humans end
+    local hn = #self.humans
+    local S = self.S
+    local sn = #S
+    local drift_mode = self.sel.drift == 1
+    local laps = self.sel.laps
+    local total_cars = #self.cars
+    local gt = self.gt
+    for k = 1, hn do
         local c = self.humans[k]
         local wr = false
-        local q = self.S[c.idx]
-        local q2 = self.S[wrapi(c.idx + 1, #self.S)]
+        local q = S[c.idx]
+        local q2 = S[wrapi(c.idx + 1, sn)]
         local tl = math.sqrt((q2[1] - q[1]) ^ 2 + (q2[2] - q[2]) ^ 2)
         if tl < 0.0001 then tl = 1 end
         local dir = (c.v >= 0 and 1 or -1) * (math.sin(c.h) * (q2[1] - q[1]) + math.cos(c.h) * (q2[2] - q[2])) / tl
@@ -1311,31 +1352,33 @@ local function hud_update(self)
             warn = "PIST DISI"
         elseif c.zn == "rough" then
             warn = "BOZUK YOL"
-        elseif c.zn == "oil" and self.sel.drift ~= 1 then
+        elseif c.zn == "oil" and not drift_mode then
             warn = "KAYGAN ZEMIN"
         end
-        humans[k] = {
-            lap = math.min(c.lap + 1, self.sel.laps),
-            laps = self.sel.laps,
-            place = place[c] or 1,
-            total = #self.cars,
-            speed = math.floor(math.abs(c.v) * 3.6 + 0.5),
-            nitro = math.floor(c.nt),
-            warn = warn,
-            warn_kind = warn_kind,
-            fin = c.fin,
-            dp = math.floor(c.dp or 0),
-            gbar = c.gbar or 0,
-            gtx = ((c.gf or 0) > self.gt) and (c.gtx or "") or "",
-            gactive = (c.gb or 0) > self.gt,
-        }
+        local h = humans[k]
+        if not h then h = {}; humans[k] = h end
+        h.lap = math.min(c.lap + 1, laps)
+        h.laps = laps
+        h.place = place[c] or 1
+        h.total = total_cars
+        h.speed = math.floor(math.abs(c.v) * 3.6 + 0.5)
+        h.nitro = math.floor(c.nt)
+        h.warn = warn
+        h.warn_kind = warn_kind
+        h.fin = c.fin
+        h.dp = math.floor(c.dp or 0)
+        h.gbar = c.gbar or 0
+        h.gtx = ((c.gf or 0) > gt) and (c.gtx or "") or ""
+        h.gactive = (c.gb or 0) > gt
     end
+    for i = hn + 1, #humans do humans[i] = nil end
+
     msg.post("/hud#gui", "hud", {
         cd = self.cd,
         cars = cars,
         humans = humans,
-        drift = self.sel.drift == 1,
-        gt = self.gt,
+        drift = drift_mode,
+        gt = gt,
         dur = self.sel.dur,
         mg = self.mg,
     })
@@ -1360,14 +1403,18 @@ function update(self, dt)
         local dist = size * 0.75
         -- keep the whole track in the visible right half (the left half is the menu panel)
         local off = size * 0.34
-        self.views = {
-            {
-                pos = vmath.vector3(cx + math.cos(t) * dist, size * 0.42, cz + math.sin(t) * dist),
-                target = vmath.vector3(cx - math.sin(t) * off, 0, cz + math.cos(t) * off),
-                fov = math.rad(55),
-            }
-        }
-        msg.post("@render:", "views", { views = self.views })
+        local views = self.views
+        if not views then views = {}; self.views = views end
+        local v = views[1]
+        if not v then v = {}; views[1] = v end
+        v.pos = vmath.vector3(cx + math.cos(t) * dist, size * 0.42, cz + math.sin(t) * dist)
+        v.target = vmath.vector3(cx - math.sin(t) * off, 0, cz + math.cos(t) * off)
+        v.fov = math.rad(55)
+        for i = 2, #views do views[i] = nil end
+        if self._views_n ~= 1 then
+            self._views_n = 1
+            msg.post("@render:", "views", { views = views })
+        end
         return
     end
 

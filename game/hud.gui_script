@@ -742,84 +742,136 @@ local function build_hud(self)
     end
 end
 
+local function set_text_if(panel, key, node, value)
+    if panel[key] ~= value then
+        panel[key] = value
+        gui.set_text(node, value)
+    end
+end
+
 local function update_hud(self, msg)
     if not self.panels or #self.panels == 0 then
         return
     end
     local cd = msg.cd or 0
     local humans = msg.humans or {}
+    local p4 = self.race and self.race.p == 4
+    local drift = msg.drift
+    local dur = msg.dur or 120
+    local gt = msg.gt or 0
     for k = 1, #self.panels do
         local panel = self.panels[k]
         local h = humans[k]
         if h then
-            local p4 = self.race and self.race.p == 4
             if p4 then
                 local steer_p = (k == 1) and 1 or 3
                 local ped_p = (k == 1) and 2 or 4
-                gui.set_text(panel.info, "ARABA " .. k .. "  ·  P" .. steer_p .. " DİREKSİYON")
-                if msg.drift then
-                    local left = math.max(0, math.ceil((msg.dur or 120) - (msg.gt or 0)))
-                    gui.set_text(panel.lap, "P" .. ped_p .. " GAZ/FREN  ·  " .. left .. " sn  ·  " .. h.place .. "/" .. h.total)
+                set_text_if(panel, "_info", panel.info, "ARABA " .. k .. "  ·  P" .. steer_p .. " DİREKSİYON")
+                if drift then
+                    local left = math.max(0, math.ceil(dur - gt))
+                    set_text_if(panel, "_lap", panel.lap, "P" .. ped_p .. " GAZ/FREN  ·  " .. left .. " sn  ·  " .. h.place .. "/" .. h.total)
                 else
-                    gui.set_text(panel.lap, "P" .. ped_p .. " GAZ/FREN  ·  TUR " .. h.lap .. "/" .. h.laps .. "  ·  " .. h.place .. "/" .. h.total)
+                    set_text_if(panel, "_lap", panel.lap, "P" .. ped_p .. " GAZ/FREN  ·  TUR " .. h.lap .. "/" .. h.laps .. "  ·  " .. h.place .. "/" .. h.total)
                 end
             else
-                gui.set_text(panel.info, "OYUNCU " .. k)
-                if msg.drift then
-                    local left = math.max(0, math.ceil((msg.dur or 120) - (msg.gt or 0)))
-                    gui.set_text(panel.lap, "KALAN " .. left .. " sn  ·  " .. h.place .. "/" .. h.total .. ". SIRA  ·  " .. (h.dp or 0) .. " PUAN")
+                set_text_if(panel, "_info", panel.info, "OYUNCU " .. k)
+                if drift then
+                    local left = math.max(0, math.ceil(dur - gt))
+                    set_text_if(panel, "_lap", panel.lap, "KALAN " .. left .. " sn  ·  " .. h.place .. "/" .. h.total .. ". SIRA  ·  " .. (h.dp or 0) .. " PUAN")
                 else
-                    gui.set_text(panel.lap, "TUR " .. h.lap .. "/" .. h.laps .. "  ·  " .. h.place .. "/" .. h.total .. ". SIRA")
+                    set_text_if(panel, "_lap", panel.lap, "TUR " .. h.lap .. "/" .. h.laps .. "  ·  " .. h.place .. "/" .. h.total .. ". SIRA")
                 end
             end
-            gui.set_text(panel.speed, tostring(h.speed))
+
+            local speed = h.speed or 0
+            if panel._speed ~= speed then
+                panel._speed = speed
+                gui.set_text(panel.speed, tostring(speed))
+            end
+
             local nh = panel.nitroh or 10
-            gui.set_size(panel.nitro, vmath.vector3(panel.nitrow * math.max(0, math.min(1, h.nitro / 100)) * self.sx, nh * self.sy, 1))
+            local nw = math.floor(panel.nitrow * math.max(0, math.min(1, (h.nitro or 0) / 100)) * self.sx)
+            local nhs = math.floor(nh * self.sy)
+            if panel._nw ~= nw or panel._nhs ~= nhs then
+                panel._nw, panel._nhs = nw, nhs
+                gui.set_size(panel.nitro, vmath.vector3(nw, nhs, 1))
+            end
+
             if panel.gbar then
-                local gh = (panel.gbar_maxh or 106) * math.max(0, math.min(1, h.gbar or 0))
-                gui.set_size(panel.gbar, vmath.vector3(14 * self.sx, gh * self.sy, 1))
-                gui.set_color(panel.gbar, h.gactive and vmath.vector4(0.30, 0.95, 0.40, 0.95) or vmath.vector4(0.95, 0.72, 0.20, 0.95))
+                local gh = math.floor((panel.gbar_maxh or 106) * math.max(0, math.min(1, h.gbar or 0)) * self.sy)
+                local gactive = h.gactive and true or false
+                if panel._gh ~= gh then
+                    panel._gh = gh
+                    gui.set_size(panel.gbar, vmath.vector3(math.floor(14 * self.sx), gh, 1))
+                end
+                if panel._gactive ~= gactive then
+                    panel._gactive = gactive
+                    gui.set_color(panel.gbar, gactive and vmath.vector4(0.30, 0.95, 0.40, 0.95) or vmath.vector4(0.95, 0.72, 0.20, 0.95))
+                end
             end
             if panel.gtxt then
-                gui.set_text(panel.gtxt, h.gtx or "")
+                set_text_if(panel, "_gtx", panel.gtxt, h.gtx or "")
             end
-            if h.warn then
-                gui.set_text(panel.warn, h.warn)
-                gui.set_color(panel.warn, h.warn_kind == "bad" and vmath.vector4(1, 0.25, 0.25, 1) or vmath.vector4(1, 0.62, 0.11, 1))
-            else
-                gui.set_text(panel.warn, "")
+
+            local warn = h.warn or ""
+            local wk = h.warn_kind or "warn"
+            if panel._warn ~= warn or panel._wk ~= wk then
+                panel._warn, panel._wk = warn, wk
+                gui.set_text(panel.warn, warn)
+                if warn ~= "" then
+                    gui.set_color(panel.warn, wk == "bad" and vmath.vector4(1, 0.25, 0.25, 1) or vmath.vector4(1, 0.62, 0.11, 1))
+                end
             end
         end
+
+        local cd_text
         if cd > 0 then
-            gui.set_text(panel.cd, tostring(math.ceil(cd)))
+            cd_text = tostring(math.ceil(cd))
         elseif cd > -1 then
-            gui.set_text(panel.cd, "BAŞLA!")
+            cd_text = "BAŞLA!"
         else
-            gui.set_text(panel.cd, "")
+            cd_text = ""
         end
+        set_text_if(panel, "_cd", panel.cd, cd_text)
     end
 
     -- minimap cars
     local cars = msg.cars or {}
-    if self.track_pts then
-        local td = self.track_pts
+    local td = self.track_pts
+    if td then
+        local sx, sy = self.sx, self.sy
         for k = 1, #self.panels do
             local panel = self.panels[k]
             if panel.mini and panel.cardots then
                 local scale = (panel.mini.s * 0.80) / td.size
+                local mx, my = panel.mini.x, panel.mini.y
+                local tcx, tcz = td.cx, td.cz
                 for i = 1, 8 do
                     local node = panel.cardots[i]
                     local c = cars[i]
                     if c then
-                        local px = (panel.mini.x + (c.x - td.cx) * scale) * self.sx
-                        local py = (panel.mini.y + (c.z - td.cz) * scale) * self.sy
-                        gui.set_position(node.ring, vmath.vector3(px, py, 0))
-                        gui.set_position(node.dot, vmath.vector3(px, py, 0))
-                        gui.set_color(node.dot, vmath.vector4(c.col[1], c.col[2], c.col[3], 1))
-                    else
-                        gui.set_position(node.ring, vmath.vector3(-200, -200, 0))
-                        gui.set_position(node.dot, vmath.vector3(-200, -200, 0))
+                        local px = math.floor((mx + (c.x - tcx) * scale) * sx)
+                        local py = math.floor((my + (c.z - tcz) * scale) * sy)
+                        if node._px ~= px or node._py ~= py then
+                            node._px, node._py = px, py
+                            local pos = vmath.vector3(px, py, 0)
+                            gui.set_position(node.ring, pos)
+                            gui.set_position(node.dot, pos)
+                        end
+                        local col = c.col
+                        local cr, cg, cb = col[1], col[2], col[3]
+                        if node._cr ~= cr or node._cg ~= cg or node._cb ~= cb then
+                            node._cr, node._cg, node._cb = cr, cg, cb
+                            gui.set_color(node.dot, vmath.vector4(cr, cg, cb, 1))
+                        end
+                    elseif not node._hidden then
+                        node._hidden = true
+                        node._px, node._py = nil, nil
+                        local pos = vmath.vector3(-200, -200, 0)
+                        gui.set_position(node.ring, pos)
+                        gui.set_position(node.dot, pos)
                     end
+                    if c then node._hidden = false end
                 end
             end
         end
