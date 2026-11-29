@@ -502,7 +502,8 @@ local function build_hud(self)
             box(self, x0 + self.halfw / 2, 88, ngw, 16, { 0, 0, 0, 0.55 })
             panel.nitrow = ngw - 4
             panel.nitro = box(self, x0 + self.halfw / 2 - panel.nitrow / 2, 88, panel.nitrow, 10, { 0.22, 0.74, 0.97, 1 }, gui.PIVOT_W)
-            panel.warn = txt(self, x0 + self.halfw / 2, 452, "", 0.65, C_WHITE)
+            panel.warnbg = box(self, x0 + self.halfw / 2, 452, 380, 42, { 0, 0, 0, 0 })
+            panel.warn = txt(self, x0 + self.halfw / 2, 452, "", 0.95, C_WHITE)
             panel.cd = txt(self, x0 + self.halfw / 2, 380, "", 2.2, C_ORANGE)
 
             local pd = 84
@@ -654,7 +655,8 @@ local function build_hud(self)
         box(self, x0 + self.halfw / 2, 88, ngw, 16, { 0, 0, 0, 0.55 })
         panel.nitrow = two and 128 or 216
         panel.nitro = box(self, x0 + self.halfw / 2 - panel.nitrow / 2, 88, panel.nitrow, 10, { 0.22, 0.74, 0.97, 1 }, gui.PIVOT_W)
-        panel.warn = txt(self, x0 + self.halfw / 2, 452, "", 0.7, C_WHITE)
+        panel.warnbg = box(self, x0 + self.halfw / 2, 452, 380, 42, { 0, 0, 0, 0 })
+        panel.warn = txt(self, x0 + self.halfw / 2, 452, "", 0.95, C_WHITE)
         panel.cd = txt(self, x0 + self.halfw / 2, 380, "", 2.4, C_ORANGE)
 
         -- touch pads (every half controls its own player)
@@ -818,8 +820,23 @@ local function update_hud(self, msg)
             if panel._warn ~= warn or panel._wk ~= wk then
                 panel._warn, panel._wk = warn, wk
                 gui.set_text(panel.warn, warn)
+                local base = vmath.vector3(0.95 * 1.25 * self.sy, 0.95 * 1.25 * self.sy, 1)
                 if warn ~= "" then
-                    gui.set_color(panel.warn, wk == "bad" and vmath.vector4(1, 0.25, 0.25, 1) or vmath.vector4(1, 0.62, 0.11, 1))
+                    local bad = wk == "bad"
+                    gui.set_color(panel.warn, bad and vmath.vector4(1, 0.30, 0.30, 1) or vmath.vector4(1, 0.78, 0.18, 1))
+                    if panel.warnbg then
+                        gui.set_color(panel.warnbg, bad and vmath.vector4(0.35, 0.02, 0.02, 0.72) or vmath.vector4(0.35, 0.18, 0.00, 0.72))
+                    end
+                    pcall(gui.cancel_animation, panel.warn, gui.PROP_SCALE)
+                    gui.set_scale(panel.warn, base * 1.18)
+                    gui.animate(panel.warn, gui.PROP_SCALE, base, gui.EASING_OUTBACK, 0.35)
+                else
+                    gui.set_color(panel.warn, vmath.vector4(1, 1, 1, 1))
+                    if panel.warnbg then
+                        gui.set_color(panel.warnbg, vmath.vector4(0, 0, 0, 0))
+                    end
+                    pcall(gui.cancel_animation, panel.warn, gui.PROP_SCALE)
+                    gui.set_scale(panel.warn, base)
                 end
             end
         end
