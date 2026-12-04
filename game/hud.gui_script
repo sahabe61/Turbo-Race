@@ -325,7 +325,9 @@ local function build_cars(self, player)
     end
     txt(self, 40, 666, title, 1.10, C_WHITE, gui.PIVOT_W)
     box(self, 40, 644, 180, 4, { 0.30, 0.66, 1.00, 0.95 }, gui.PIVOT_W)
-    txt(self, 42, 626, "Araç ve renk seç  ·  " .. config.MAPS[sel.m].name, 0.44, C_GRAY, gui.PIVOT_W)
+    local mapset = (sel.drift == 1) and config.DRIFT_MAPS or config.MAPS
+    local map_index = math.max(1, math.min(sel.m, #mapset))
+    txt(self, 42, 626, "Araç ve renk seç  ·  " .. mapset[map_index].name, 0.44, C_GRAY, gui.PIVOT_W)
 
     for i = 1, #config.CARS do
         local c = config.CARS[i]
@@ -382,17 +384,13 @@ local function build_cars(self, player)
     txt(self, 129, 80, "<  GERİ", 0.50, C_WHITE)
 
     if sel.p == 4 then
-        local prev = (player == 1) and 2 or 1
-        local nxt = (player == 1) and 2 or 1
-        local function car_page(pn)
-            if pn == 1 then return 2 end
-            return 3
-        end
-        ui_button(self, img(self, 290, 80, 120, 58, "btn", { 0.10, 0.14, 0.21, 0.96 }), { "page", car_page(prev) })
-        txt(self, 290, 80, "< ARABA " .. prev, 0.42, C_WHITE)
+        -- 4P'de iki araba vardir; sayfa 2 araba 1, sayfa 3 araba 2'yi acar.
+        local other = (player == 1) and 2 or 1
+        ui_button(self, img(self, 290, 80, 120, 58, "btn", { 0.10, 0.14, 0.21, 0.96 }), { "page", other + 1 })
+        txt(self, 290, 80, "< ARABA " .. other, 0.42, C_WHITE)
         txt(self, 360, 80, "ARABA " .. player .. "/2", 0.42, C_DIM)
-        ui_button(self, img(self, 430, 80, 120, 58, "btn", { 0.10, 0.14, 0.21, 0.96 }), { "page", car_page(nxt) })
-        txt(self, 430, 80, "ARABA " .. nxt .. " >", 0.42, C_WHITE)
+        ui_button(self, img(self, 430, 80, 120, 58, "btn", { 0.10, 0.14, 0.21, 0.96 }), { "page", other + 1 })
+        txt(self, 430, 80, "ARABA " .. other .. " >", 0.42, C_WHITE)
     elseif sel.p >= 2 then
         local prev = player - 1
         if prev < 1 then prev = sel.p end
@@ -505,9 +503,50 @@ local function build_hud(self)
             if self.track_pts then
                 local td = self.track_pts
                 local scale = (ms * 0.80) / td.size
-                for i = 1, #td.pts, 2 do
+                local zones = self.race.zones or {}
+                for i = 1, #td.pts do
                     local pt = td.pts[i]
-                    img(self, mx + (pt.x - td.cx) * scale, my + (pt.z - td.cz) * scale, 8.0, 8.0, "circle", { 0.22, 0.28, 0.36, 1 })
+                    local si = 1 + (i - 1) * 6
+                    local col = { 0.22, 0.28, 0.36, 1 }
+                    local dot = 8.0
+                    for zi = 1, #zones do
+                        local z = zones[zi]
+                        if si >= z.i0 and si <= z.i1 then
+                            if z.k == "oil" then
+                                col = { 0.30, 0.82, 1.00, 1 }   -- kaygan: mavi
+                            else
+                                col = { 0.98, 0.72, 0.22, 1 }   -- bozuk: turuncu
+                            end
+                            dot = 8.6
+                            break
+                        end
+                    end
+                    img(self, mx + (pt.x - td.cx) * scale, my + (pt.z - td.cz) * scale, dot, dot, "circle", col)
+                end
+                -- baslangic cizgisi: pist yonune dik belirgin beyaz cizgi
+                local p0 = td.pts[1]
+                local p1 = td.pts[2] or td.pts[#td.pts]
+                local tdx, tdz = p1.x - p0.x, p1.z - p0.z
+                local tl = math.sqrt(tdx * tdx + tdz * tdz)
+                local lx, ly = mx + (p0.x - td.cx) * scale, my + (p0.z - td.cz) * scale
+                if tl > 0.001 then
+                    local ang = math.deg(math.atan2(tdx, -tdz))
+                    local bgn = box(self, lx, ly, 18, 5, { 0, 0, 0, 0.98 })
+                    gui.set_euler(bgn, vmath.vector3(0, 0, ang))
+                    local lnn = box(self, lx, ly, 14, 3, { 1, 1, 1, 1 })
+                    gui.set_euler(lnn, vmath.vector3(0, 0, ang))
+                end
+                -- engeller: minimap uzerinde kucuk renkli noktalar
+                local obs = self.race.obs or {}
+                for i = 1, #obs do
+                    local o = obs[i]
+                    local oc = { 0.82, 0.70, 0.56, 1 }       -- kaya: bej
+                    if o.kind == 1 then
+                        oc = { 1.00, 0.60, 0.12, 1 }         -- koni: turuncu
+                    elseif o.kind == 2 then
+                        oc = { 1.00, 0.28, 0.28, 1 }         -- varil: kirmizi
+                    end
+                    img(self, mx + (o.x - td.cx) * scale, my + (o.z - td.cz) * scale, 5.0, 5.0, "circle", oc)
                 end
             end
             for i = 1, 8 do
@@ -967,11 +1006,14 @@ local function build_pause(self)
     clear_ui(self)
     self.mode = "pause"
     box(self, VW / 2, VH / 2, VW, VH, { 0, 0, 0, 0.72 })
+    -- Panelin bos alanina (veya arka plana) dokunmak da oyunu devam ettirir.
+    -- Once olusturuldugu icin alttaki butonlar dokunusu yine oncelikli alir.
+    ui_button(self, box(self, VW / 2, VH / 2, VW, VH, { 0, 0, 0, 0 }), { "resume" })
     img(self, VW / 2, VH / 2, 700, 440, "card", { 0.05, 0.07, 0.12, 0.98 })
     box(self, VW / 2, 578, 700, 6, { 0.18, 0.52, 0.98, 0.95 })
     txt(self, VW / 2, 520, "DURAKLATILDI", 1.0, C_WHITE)
     box(self, VW / 2 - 80, 500, 160, 4, { 0.30, 0.66, 1.00, 0.95 })
-    txt(self, VW / 2, 482, "Dokunarak devam edebilirsin", 0.46, C_GRAY)
+    txt(self, VW / 2, 482, "Boş alana dokunarak devam edebilirsin", 0.46, C_GRAY)
 
     img(self, VW / 2 - 158, 414, 292, 70, "btn", { 0.12, 0.05, 0.04, 1 })
     ui_button(self, img(self, VW / 2 - 158, 414, 284, 62, "btn", { 0.22, 0.56, 1.00, 1 }), { "resume" })
@@ -1014,7 +1056,14 @@ build_mods = function(self, player)
     local left = math.max(0, config.MPTS - total)
 
     box(self, 640, 360, VW, VH, { 0.02, 0.03, 0.06, 0.72 })
-    local title = (sel.p == 2) and ("OYUNCU " .. player .. " MODİFİKASYONU") or "ARAÇ MODİFİKASYONU"
+    local title
+    if sel.p == 4 then
+        title = "ARABA " .. player .. " MODİFİKASYONU"
+    elseif sel.p == 2 then
+        title = "OYUNCU " .. player .. " MODİFİKASYONU"
+    else
+        title = "ARAÇ MODİFİKASYONU"
+    end
     txt(self, 40, 668, title, 1.0, C_ORANGE, gui.PIVOT_W)
     txt(self, 42, 632, "Kalan puan: " .. left .. " / " .. config.MPTS .. "  ·  Her özellik en fazla " .. config.MMAX, 0.46, C_GRAY, gui.PIVOT_W)
 
@@ -1043,7 +1092,13 @@ build_mods = function(self, player)
     end
 
     -- bottom
-    local car_pg = (player == 1) and 2 or (player == 2) and 3 or (player == 3) and 5 or 6
+    local car_pg
+    if sel.p == 4 then
+        -- 4P'de araba sayfalari 2 ve 3'tur (build_cars 1/2).
+        car_pg = player + 1
+    else
+        car_pg = (player == 1) and 2 or (player == 2) and 3 or (player == 3) and 5 or 6
+    end
     ui_button(self, img(self, 160, 80, 220, 58, "btn", { 0.09, 0.12, 0.18, 0.96 }), { "page", car_pg })
     txt(self, 160, 80, "<  ARACA DÖN", 0.50, C_WHITE)
 

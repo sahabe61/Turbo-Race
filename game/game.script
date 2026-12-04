@@ -736,6 +736,9 @@ end
 local function start_race(self)
     clear_cars(self)
     clear_world(self)
+    -- Yeni yarista onceki dokunus durumlari tasinmasin (ped birakma olayi
+    -- kacirilirsa arac kendiliginden gaz vermeye devam ediyordu).
+    self.touch = {}
     local drift = self.sel.drift == 1
     local mapset = drift and config.DRIFT_MAPS or config.MAPS
     local mi = math.max(1, math.min(self.sel.m, #mapset))
@@ -848,6 +851,7 @@ end
 local function to_menu(self)
     clear_cars(self)
     self.mode = "menu"
+    self.touch = {}
     sound.stop("#s_engine")
     self.menu_map = 0
     msg.post("/hud#gui", "menu", self_menu_data(self))
@@ -957,6 +961,7 @@ function on_input(self, action_id, action)
     elseif action_id == hash("pause") then
         if action.pressed and (self.mode == "race" or self.mode == "paused") then
             self.mode = (self.mode == "race") and "paused" or "race"
+            self.touch = {}
             msg.post("/hud#gui", "pause", { on = self.mode == "paused" })
         end
     elseif action_id == hash("restart") then
@@ -1332,45 +1337,20 @@ local function update_cameras(self)
         views = {}
         self.views = views
     end
-    local p = self.sel.p or 1
-    local n = 0
-    if p == 4 and #self.humans >= 4 then
-        n = 2
-        for pair = 1, 2 do
-            local pa = self.humans[pair * 2 - 1]
-            local pb = self.humans[pair * 2]
-            local c = pa
-            local pr = pb
-            if score(pb) > score(pa) then
-                c = pb
-                pr = pa
-            end
-            local d = ang_diff(c.h, c.ch)
-            c.ch = c.ch + d * math.min(1, 0.12)
-            local fx, fz = math.sin(c.ch), math.cos(c.ch)
-            local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
-            local sep = math.sqrt((pr.x - c.x) ^ 2 + (pr.z - c.z) ^ 2)
-            local ex = math.min(sep * 0.5, 45)
-            local v = views[pair]
-            if not v then v = {}; views[pair] = v end
-            v.pos = vmath.vector3(c.x - fx * (9.2 + ex) + (math.random() - 0.5) * rough, 4.6 + ex * 0.6, c.z - fz * (9.2 + ex) + (math.random() - 0.5) * rough)
-            v.target = vmath.vector3(c.x + fx * (6 + ex), 1.5, c.z + fz * (6 + ex))
-            v.fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0))
-        end
-    else
-        n = #self.humans
-        for k = 1, n do
-            local c = self.humans[k]
-            local d = ang_diff(c.h, c.ch)
-            c.ch = c.ch + d * math.min(1, 0.12)
-            local fx, fz = math.sin(c.ch), math.cos(c.ch)
-            local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
-            local v = views[k]
-            if not v then v = {}; views[k] = v end
-            v.pos = vmath.vector3(c.x - fx * 9.2 + (math.random() - 0.5) * rough, 4.6, c.z - fz * 9.2 + (math.random() - 0.5) * rough)
-            v.target = vmath.vector3(c.x + fx * 6, 1.5, c.z + fz * 6)
-            v.fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0))
-        end
+    -- 4 oyunculu modda da iki insan arabasi vardir; her araba kendi
+    -- viewport'unda gosterilir (2 oyunculu bolunmus ekran gibi).
+    local n = #self.humans
+    for k = 1, n do
+        local c = self.humans[k]
+        local d = ang_diff(c.h, c.ch)
+        c.ch = c.ch + d * math.min(1, 0.12)
+        local fx, fz = math.sin(c.ch), math.cos(c.ch)
+        local rough = (c.zn == "rough") and math.min(1, math.abs(c.v) / 30) * 0.2 or 0
+        local v = views[k]
+        if not v then v = {}; views[k] = v end
+        v.pos = vmath.vector3(c.x - fx * 9.2 + (math.random() - 0.5) * rough, 4.6, c.z - fz * 9.2 + (math.random() - 0.5) * rough)
+        v.target = vmath.vector3(c.x + fx * 6, 1.5, c.z + fz * 6)
+        v.fov = math.rad(60 + math.abs(c.v) * 0.3 + (c.nb and 8 or 0))
     end
     for i = n + 1, #views do
         views[i] = nil
@@ -1466,10 +1446,18 @@ function update(self, dt)
 
     if self.mode == "menu" then
         self.menu_t = self.menu_t + dt
-        if self.menu_map ~= self.sel.m then
-            self.menu_map = self.sel.m
+        local drift = self.sel.drift == 1
+        local mapset = drift and config.DRIFT_MAPS or config.MAPS
+        local mi = math.max(1, math.min(self.sel.m, #mapset))
+        self.sel.m = mi
+        -- Drift haritalari ayri bir liste oldugu icin onizleme anahtari hem
+        -- modu hem harita indeksini icermeli; aksi halde mod degisince eski
+        -- harita gorunmeye devam ediyordu.
+        local map_key = (drift and 1000 or 0) + mi
+        if self.menu_map ~= map_key then
+            self.menu_map = map_key
             clear_world(self)
-            local map = config.MAPS[self.sel.m]
+            local map = mapset[mi]
             build_world(self, map)
             msg.post("@render:", "sky", { color = vmath.vector4(map.sky[1], map.sky[2], map.sky[3], 1) })
         end
@@ -1498,7 +1486,8 @@ function update(self, dt)
         return
     end
 
-    local map = config.MAPS[self.sel.m]
+    local mapset = self.sel.drift == 1 and config.DRIFT_MAPS or config.MAPS
+    local map = mapset[math.max(1, math.min(self.sel.m, #mapset))]
 
     if self.mode == "race" or self.mode == "results" then
         self.cd = self.cd - dt
@@ -1673,9 +1662,18 @@ function self_result_rows(self)
     local rows = {}
     for i = 1, #order do
         local c = order[i]
+        local name
+        if c.bot then
+            name = "BOT"
+        elseif self.sel.p == 4 then
+            local k = c.human or 1
+            name = "ARABA " .. k .. "  (P" .. ((k == 1) and "1+P2" or "3+P4") .. ")"
+        else
+            name = "OYUNCU " .. (c.human or 1)
+        end
         rows[i] = {
             place = i,
-            name = c.bot and "BOT" or ("OYUNCU " .. (c.human or 1)),
+            name = name,
             car = c.st.n,
             time = c.fin and string.format("%.1f", c.ft) or "-",
             col = c.col,
@@ -1768,6 +1766,7 @@ function on_message(self, message_id, message, sender)
     elseif message_id == hash("pause_req") then
         if self.mode == "race" or self.mode == "paused" then
             self.mode = (self.mode == "race") and "paused" or "race"
+            self.touch = {}
             msg.post("/hud#gui", "pause", { on = self.mode == "paused" })
         end
     elseif message_id == hash("request_menu") then
